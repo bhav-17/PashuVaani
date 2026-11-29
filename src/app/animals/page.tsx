@@ -118,7 +118,7 @@ export default function AnimalsDirectoryPage() {
       ) : animals.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border-control)] bg-[var(--surface)] p-10 text-center">
           <p className="text-lg font-medium text-[var(--ink-primary)]">
-            No matching animals found
+            {t("No matching animals found")}
           </p>
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
             {search || species !== "All"
