@@ -66,13 +66,17 @@ const GU: Record<string, string> = Object.fromEntries([
   ["Could not load milk records.","દૂધના રેકોર્ડ લોડ થઈ શક્યા નથી."],["No records available.","કોઈ રેકોર્ડ ઉપલબ્ધ નથી."]
 ]);
 
-export function getAppLanguage(): LanguageCode {
+export type AppLanguage = "en" | "hi" | "gu";
+
+export function getAppLanguage(): AppLanguage {
   if (typeof window === "undefined") return "en";
   const value = window.localStorage.getItem(KEY);
-  return value === "hi" || value === "gu" ? value : "en";
+  if (value === "hi") return "hi";
+  if (value === "gu") return "gu";
+  return "en";
 }
 
-export function setAppLanguage(language: LanguageCode) {
+export function setAppLanguage(language: AppLanguage) {
   window.localStorage.setItem(KEY, language);
   window.dispatchEvent(new Event(EVENT));
 }
@@ -86,7 +90,7 @@ function subscribe(callback: () => void) {
   };
 }
 
-export function useAppLanguage() {
+export function useAppLanguage(): { language: AppLanguage; t: (key: string) => string } {
   const language = useSyncExternalStore(subscribe, getAppLanguage, () => "en");
   const dictionary = language === "hi" ? HI : language === "gu" ? GU : {};
   return { language, t: (key: string) => dictionary[key] ?? key };
