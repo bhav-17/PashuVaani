@@ -134,7 +134,7 @@ export async function interpretAssistantMessage(params: {
   // The hackathon prototype intentionally demonstrates one task: dairy milk
   // logging and recall. Keep health/reminder storage and APIs intact for later,
   // but do not create those records through the primary voice flow.
-  if (parsed.intent === "log_health" || parsed.intent === "create_reminder") {
+  if ((parsed.intent as string) === "log_health" || (parsed.intent as string) === "create_reminder") {
     return {
       reply:
         lang === "hi"
