@@ -1,11 +1,6 @@
 import {
   getBestTranscriptionEngine,
-  isGeminiUsable,
-  isGoogleCloudSpeechUsable,
   isOpenAiUsable,
-  markGeminiHealthy,
-  markGeminiUnavailable,
-  markGoogleSpeechUnavailable,
   markOpenAiHealthy,
   markOpenAiUnavailable,
 } from "@/lib/assistant/ai-provider";
@@ -85,179 +80,7 @@ function buildFarmGlossary(focusAnimalId?: number): {
 }
 
 /**
- * 1. Google Cloud Speech-to-Text API (Enterprise ASR with phrase boosting + Indian language code-switching)
- */
-async function transcribeWithGoogleCloudStt(params: {
-  audioBuffer: Buffer;
-  mimeType: string;
-  language: LanguageCode;
-  autoDetectLanguage: boolean;
-  phrases: string[];
-}): Promise<{ ok: true; text: string; model: string } | { ok: false; status: number }> {
-  const apiKey = process.env.GOOGLE_CLOUD_SPEECH_API_KEY?.trim();
-  if (!apiKey || !isGoogleCloudSpeechUsable()) {
-    return { ok: false, status: 503 };
-  }
-
-  // Google STT supports a primary locale plus alternate locales. In auto mode,
-  // prioritize the two target farmer languages and Indian English.
-  const primaryLocale = params.autoDetectLanguage
-    ? "hi-IN"
-    : LANGUAGES[params.language].speechLocale;
-  const altLocales = params.autoDetectLanguage
-    ? ["gu-IN", "en-IN"]
-    : Array.from(
-        new Set(["en-IN", "hi-IN", "gu-IN"].filter((locale) => locale !== primaryLocale))
-      );
-
-  const encoding = params.mimeType.includes("ogg")
-    ? "OGG_OPUS"
-    : params.mimeType.includes("mp3")
-      ? "MP3"
-      : "WEBM_OPUS";
-
-  try {
-    const res = await fetch(
-      `https://speech.googleapis.com/v1/speech:recognize?key=${encodeURIComponent(
-        apiKey
-      )}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          config: {
-            encoding,
-            languageCode: primaryLocale,
-            alternativeLanguageCodes: altLocales,
-            enableAutomaticPunctuation: true,
-            // latest_short is not offered for Gujarati in Speech-to-Text V1.
-            // Use the shared default model for Hindi/Gujarati auto-detection.
-            model: params.autoDetectLanguage || params.language === "gu" ? "default" : "latest_short",
-            speechContexts: [
-              {
-                phrases: params.phrases.slice(0, 100),
-                boost: 15,
-              },
-            ],
-          },
-          audio: {
-            content: params.audioBuffer.toString("base64"),
-          },
-        }),
-        signal: AbortSignal.timeout(10000),
-      }
-    );
-
-    if (!res.ok) {
-      if (res.status === 401 || res.status === 403 || res.status === 429) {
-        markGoogleSpeechUnavailable();
-      }
-      return { ok: false, status: res.status };
-    }
-
-    const json = (await res.json()) as {
-      results?: Array<{
-        alternatives?: Array<{ transcript?: string }>;
-      }>;
-    };
-    const text = (json.results ?? [])
-      .map((r) => r.alternatives?.[0]?.transcript?.trim() ?? "")
-      .filter(Boolean)
-      .join(" ")
-      .trim();
-
-    return { ok: true, text, model: "google-cloud-stt" };
-  } catch {
-    markGoogleSpeechUnavailable(60_000);
-    return { ok: false, status: 0 };
-  }
-}
-
-/**
- * 2. Google Gemini Native Multimodal Audio (Flagship Indian English / Hindi / Regional / Hinglish recognition)
- */
-async function transcribeWithGeminiAudio(params: {
-  audioBuffer: Buffer;
-  mimeType: string;
-  language: LanguageCode;
-  autoDetectLanguage: boolean;
-  glossaryPrompt: string;
-}): Promise<{ ok: true; text: string; model: string } | { ok: false; status: number }> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey || !isGeminiUsable()) {
-    return { ok: false, status: 503 };
-  }
-
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
-  const cleanMime = params.mimeType.split(";")[0] || "audio/webm";
-  const langName = LANGUAGES[params.language].promptName;
-
-  const instruction = [
-    "Transcribe the spoken farmer audio accurately into text.",
-    params.autoDetectLanguage
-      ? "Detect the language actually spoken (Hindi, Gujarati, or Indian English). Do not translate it; preserve the original language and natural code-switching."
-      : `Preferred language context: ${langName} (also preserve mixed Hinglish or Indian English naturally).`,
-    params.glossaryPrompt,
-    "Rules:",
-    "- Output ONLY the exact spoken transcript, with zero commentary, quotes, or markdown.",
-    "- Correctly spell registered animal names from the glossary when spoken (e.g. Gauri, Lakshmi).",
-    "- Convert spoken milk quantities into clear digits (e.g. 8 litres, 7.5 litres).",
-  ].join("\n");
-
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        model
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: instruction },
-                {
-                  inlineData: {
-                    mimeType: cleanMime,
-                    data: params.audioBuffer.toString("base64"),
-                  },
-                },
-              ],
-            },
-          ],
-          generationConfig: { temperature: 0 },
-        }),
-        signal: AbortSignal.timeout(12000),
-      }
-    );
-
-    if (!res.ok) {
-      if (
-        res.status === 400 ||
-        res.status === 401 ||
-        res.status === 403 ||
-        res.status === 429
-      ) {
-        markGeminiUnavailable();
-      }
-      return { ok: false, status: res.status };
-    }
-
-    const json = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
-    if (text) markGeminiHealthy();
-    return { ok: true, text, model: `gemini:${model}` };
-  } catch {
-    markGeminiUnavailable(60_000);
-    return { ok: false, status: 0 };
-  }
-}
-
-/**
- * 3. OpenAI / Groq Whisper Fallback
+ * OpenAI transcription (primary and only cloud speech recognizer)
  */
 async function transcribeWithOpenAi(params: {
   audio: File;
@@ -337,7 +160,7 @@ export async function POST(request: Request) {
     const language = normalizeLanguageCode(rawLanguage);
     const focusRaw = formData.get("focusAnimalId");
     const focusAnimalId =
-      typeof focusRaw === "string" && /^\d+$/.test(focusRaw)
+      typeof focusRaw === "string" && /^\\d+$/.test(focusRaw)
         ? Number.parseInt(focusRaw, 10)
         : undefined;
 
@@ -345,55 +168,39 @@ export async function POST(request: Request) {
       return badRequest("No audio recording was received.");
     }
 
-    const audioBuffer = Buffer.from(await audio.arrayBuffer());
-    const mimeType = audio.type || "audio/webm";
-    const { prompt, phrases } = buildFarmGlossary(focusAnimalId);
-
-    // Cascade: Google Cloud STT -> Google Gemini Audio -> OpenAI/Groq Whisper
-    if (isGoogleCloudSpeechUsable()) {
-      const gStt = await transcribeWithGoogleCloudStt({
-        audioBuffer,
-        mimeType,
-        language,
-        autoDetectLanguage,
-        phrases,
-      });
-      if (gStt.ok && gStt.text) {
-        return ok({ text: gStt.text, model: gStt.model, available: true });
-      }
+    if (!isOpenAiUsable()) {
+      return ok(
+        {
+          available: false,
+          reason: "openai_not_configured",
+          error: "OpenAI is not configured. Switched to browser voice fallback.",
+        },
+        503
+      );
     }
 
-    if (isGeminiUsable()) {
-      const gAudio = await transcribeWithGeminiAudio({
-        audioBuffer,
-        mimeType,
-        language,
-        autoDetectLanguage,
-        glossaryPrompt: prompt,
-      });
-      if (gAudio.ok && gAudio.text) {
-        return ok({ text: gAudio.text, model: gAudio.model, available: true });
-      }
-    }
+    const { prompt } = buildFarmGlossary(focusAnimalId);
+    const transcription = await transcribeWithOpenAi({
+      audio,
+      language,
+      autoDetectLanguage,
+      prompt,
+    });
 
-    if (isOpenAiUsable()) {
-      const oai = await transcribeWithOpenAi({
-        audio,
-        language,
-        autoDetectLanguage,
-        prompt,
+    if (transcription.ok && transcription.text) {
+      return ok({
+        text: transcription.text,
+        model: transcription.model,
+        provider: "openai",
+        available: true,
       });
-      if (oai.ok && oai.text) {
-        return ok({ text: oai.text, model: oai.model, available: true });
-      }
     }
 
     return ok(
       {
         available: false,
-        reason: "no_cloud_provider",
-        error:
-          "No active cloud speech key available — switched automatically to Live Browser Voice.",
+        reason: "openai_transcription_failed",
+        error: "OpenAI transcription is temporarily unavailable. Please try again or use browser voice.",
       },
       503
     );
