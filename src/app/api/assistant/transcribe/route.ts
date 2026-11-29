@@ -162,7 +162,9 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const audio = formData.get("audio");
     const rawLanguage = formData.get("language");
-    const autoDetectLanguage = rawLanguage === "auto";
+    // Always let the audio determine its spoken language. Forcing the UI locale
+    // makes mixed Hindi/English or Gujarati speech get transliterated incorrectly.
+    const autoDetectLanguage = true;
     const language = normalizeLanguageCode(rawLanguage);
     const focusRaw = formData.get("focusAnimalId");
     const focusAnimalId =
