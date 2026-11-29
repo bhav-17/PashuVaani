@@ -6,9 +6,11 @@ import { ArrowRight, Plus, Search } from "lucide-react";
 import { formatAgeLabel, getAnimalPhotoUrl } from "@/lib/animal-media";
 import { formatShortDate } from "@/lib/dates";
 import { formatLitres } from "@/lib/format";
+import { useAppLanguage } from "@/lib/app-language";
 import { ANIMAL_SPECIES, type AnimalWithSummary } from "@/types/animal";
 
 export default function AnimalsDirectoryPage() {
+  const { t } = useAppLanguage();
   const [animals, setAnimals] = useState<AnimalWithSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -42,17 +44,16 @@ export default function AnimalsDirectoryPage() {
       {/* Page Header */}
       <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-[var(--border-hairline)] pb-6">
         <div>
-          <p className="meta-label">Herd directory</p>
-          <h1 className="display-page mt-1">Registered animals</h1>
+          <p className="meta-label">{t("Herd directory")}</p>
+          <h1 className="display-page mt-1">{t("Registered animals")}</h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Each profile holds its own health journal, daily milk record, care
-            schedule, and voice history.
+            {t("Each profile holds its own health journal, daily milk record, care schedule, and voice history.")}
           </p>
         </div>
 
         <Link href="/animals/new" className="pv-btn-primary self-start md:self-auto">
           <Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-          <span>Register animal</span>
+          <span>{t("Register animal")}</span>
         </Link>
       </header>
 
@@ -69,8 +70,8 @@ export default function AnimalsDirectoryPage() {
             name="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, tag, or breed"
-            aria-label="Search animals"
+            placeholder={t("Search name, tag, or breed")}
+            aria-label={t("Search animals")}
             autoCorrect="off"
             spellCheck={false}
             className="pv-input pl-10"
@@ -79,14 +80,14 @@ export default function AnimalsDirectoryPage() {
 
         <div
           role="group"
-          aria-label="Filter by species"
+          aria-label={t("Filter by species")}
           className="flex flex-wrap gap-2"
         >
           {["All", ...ANIMAL_SPECIES].map((sp) => {
             const active = species === sp;
             return (
               <button
-                key={sp}
+                key={t(sp)}
                 type="button"
                 aria-pressed={active}
                 onClick={() => setSpecies(sp)}
@@ -96,7 +97,7 @@ export default function AnimalsDirectoryPage() {
                     : "border border-[var(--border-control)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--ink-primary)]"
                 }`}
               >
-                {sp}
+                {t(sp)}
               </button>
             );
           })}
@@ -116,12 +117,12 @@ export default function AnimalsDirectoryPage() {
       ) : animals.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border-control)] bg-[var(--surface)] p-10 text-center">
           <p className="text-lg font-medium text-[var(--ink-primary)]">
-            No matching animals found
+            {t("No matching animals found")}
           </p>
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
             {search || species !== "All"
-              ? "Try clearing your search or switching species filters."
-              : "Register your first animal to begin tracking daily care."}
+              ? t("Try clearing your search or switching species filters.")
+              : t("Register your first animal to begin tracking daily care.")}
           </p>
           <div className="mt-6 flex justify-center gap-3">
             {(search || species !== "All") && (
@@ -133,7 +134,7 @@ export default function AnimalsDirectoryPage() {
                 }}
                 className="pv-btn-secondary"
               >
-                Reset filters
+                {t("Reset filters")}
               </button>
             )}
             <Link href="/animals/new" className="pv-btn-primary">
@@ -181,7 +182,7 @@ export default function AnimalsDirectoryPage() {
                 {/* Data Strip */}
                 <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-[var(--border-hairline)] pt-4 text-xs">
                   <div>
-                    <dt className="text-[var(--ink-muted)]">Latest milk</dt>
+                    <dt className="text-[var(--ink-muted)]">{t("Latest milk")}</dt>
                     <dd className="mt-1 font-mono text-sm font-medium text-[var(--ink-primary)] tabular-nums">
                       {animal.latestMilkLitres !== null
                         ? `${formatLitres(animal.latestMilkLitres)} L`
@@ -194,7 +195,7 @@ export default function AnimalsDirectoryPage() {
                     )}
                   </div>
                   <div>
-                    <dt className="text-[var(--ink-muted)]">Care tasks</dt>
+                    <dt className="text-[var(--ink-muted)]">{t("Care tasks")}</dt>
                     <dd
                       className={`mt-1 flex items-center gap-1.5 text-sm font-medium tabular-nums ${
                         animal.overdueRemindersCount > 0
@@ -210,13 +211,13 @@ export default function AnimalsDirectoryPage() {
                       )}
                       <span>
                         {animal.pendingRemindersCount > 0
-                          ? `${animal.pendingRemindersCount} pending`
-                          : "Clear"}
+                          ? `${animal.pendingRemindersCount} ${t("pending")}`
+                          : t("Clear")}
                       </span>
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[var(--ink-muted)]">Age</dt>
+                    <dt className="text-[var(--ink-muted)]">{t("Age")}</dt>
                     <dd className="mt-1 text-sm font-medium text-[var(--ink-primary)] tabular-nums">
                       {formatAgeLabel(animal.ageMonths)}
                     </dd>

@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { getAnimalPhotoUrl } from "@/lib/animal-media";
+import { useAppLanguage } from "@/lib/app-language";
 import { formatLongDate } from "@/lib/dates";
 import { formatLitres } from "@/lib/format";
 import {
@@ -130,7 +131,8 @@ export function VoiceAssistantPanel({
   initialLanguage = "auto",
   onDataMutated,
 }: VoiceAssistantPanelProps) {
-  const [language, setLanguage] = useState<LanguageCode | "auto">("auto");
+  const { language: appLanguage } = useAppLanguage();
+  const [language, setLanguage] = useState<LanguageCode | "auto">(initialLanguage === "auto" ? appLanguage : initialLanguage);
   const [speechOutput, setSpeechOutput] = useState(true);
   const [speechOverrideUnsupported, setSpeechOverrideUnsupported] =
     useState(false);
