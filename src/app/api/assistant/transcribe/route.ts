@@ -113,7 +113,9 @@ async function transcribeWithGoogleCloudStt(params: {
             languageCode: primaryLocale,
             alternativeLanguageCodes: altLocales,
             enableAutomaticPunctuation: true,
-            model: "latest_short",
+            // latest_short is not offered for Gujarati in Speech-to-Text V1.
+            // Use the shared default model for Hindi/Gujarati auto-detection.
+            model: params.autoDetectLanguage || params.language === "gu" ? "default" : "latest_short",
             speechContexts: [
               {
                 phrases: params.phrases.slice(0, 100),
