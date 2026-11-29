@@ -510,7 +510,7 @@ export function extractDateFromText(
   }
   if (
     /\b(yesterday)\b/i.test(lower) ||
-    /(काल|ગઈકાલે|நேற்று|నిన్న|ನಿನ್ನೆ|গতকাল)/.test(text)
+    /(काल|ગઈકાલે|ગયા કાલે|நேற்று|నిన్న|ನಿನ್ನೆ|গতকাল)/.test(text)
   ) {
     return addDaysISO(today, -1);
   }
@@ -745,7 +745,7 @@ export function parseUtterance(
     }
 
     if (
-      /(happened|today|aaj|आज|આજે|હમણાં|તાજેતરનું|તાજેતરના|તાજેતરની|recent|log|activity)/i.test(normalized) &&
+      /(happened|today|aaj|आज|આજે|ગઈકાલે|ગયા કાલે|હમણાં|તાજેતરનું|તાજેતરના|તાજેતરની|કેટલું દૂધ આપ્યું|દૂધ આપ્યું|recent|log|activity)/i.test(normalized) &&
       !/(health history|medical history)/i.test(lower)
     ) {
       return {
@@ -783,7 +783,7 @@ export function parseUtterance(
       };
     }
 
-    if (/(milk|doodh|dudh|दूध)/i.test(normalized)) {
+    if (/(milk|doodh|dudh|दूध|દૂધ|ਦੁੱਧ|பால்|పాలు|ಹಾಲು|দুধ)/i.test(normalized)) {
       return {
         raw: chosenRaw,
         normalized,
