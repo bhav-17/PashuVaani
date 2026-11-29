@@ -54,7 +54,7 @@ export default function AnimalsDirectoryPage() {
 
         <Link href="/animals/new" className="pv-btn-primary self-start md:self-auto">
           <Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-          <span>{t("Register animal")}</span>
+          <span>{t("{t("Register animal")}")}</span>
         </Link>
       </header>
 
@@ -88,7 +88,7 @@ export default function AnimalsDirectoryPage() {
             const active = species === sp;
             return (
               <button
-                key={sp}
+                key={t(sp)}
                 type="button"
                 aria-pressed={active}
                 onClick={() => setSpecies(sp)}
@@ -118,7 +118,7 @@ export default function AnimalsDirectoryPage() {
       ) : animals.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border-control)] bg-[var(--surface)] p-10 text-center">
           <p className="text-lg font-medium text-[var(--ink-primary)]">
-            {t("No matching animals found")}
+            {t("{t("No matching animals found")}")}
           </p>
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
             {search || species !== "All"
@@ -135,7 +135,7 @@ export default function AnimalsDirectoryPage() {
                 }}
                 className="pv-btn-secondary"
               >
-                Reset filters
+                {t("Reset filters")}
               </button>
             )}
             <Link href="/animals/new" className="pv-btn-primary">
