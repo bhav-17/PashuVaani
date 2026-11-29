@@ -704,7 +704,7 @@ export function parseUtterance(
     }
 
     if (
-      /(milk|doodh|dudh|production|yield|दूध|દૂધ|ਦੁੱਧ|பால்|పాలు|ಹಾಲು|দুধ)/i.test(
+      /(milk|doodh|dudh|production|yield|दूध|દૂધ|દૂધનું|દૂધમાં|દૂધનો|દૂધનું ઉત્પાદન|દૂધ આપ્યું|દૂધ|ਦੁੱਧ|பால்|పాలు|ಹಾಲು|দুধ)/i.test(
         normalized
       ) &&
       /(change|changed|trend|compare|drop|increase|decrease|average|history|बदलाव|कम|ज्यादा|औसत|बदल|ફેરફાર|ਬਦਲਾਅ|மாற்றம்|మార్పు|ಬದಲಾವಣೆ|পরিবর্তন)/i.test(
@@ -745,7 +745,7 @@ export function parseUtterance(
     }
 
     if (
-      /(happened|today|aaj|आज|recent|log|activity)/i.test(normalized) &&
+      /(happened|today|aaj|आज|આજે|હમણાં|તાજેતરનું|તાજેતરના|તાજેતરની|recent|log|activity)/i.test(normalized) &&
       !/(health history|medical history)/i.test(lower)
     ) {
       return {
