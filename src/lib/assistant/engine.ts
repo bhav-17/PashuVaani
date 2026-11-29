@@ -131,6 +131,26 @@ export async function interpretAssistantMessage(params: {
   const animal = parsed.matchedAnimal;
   const detectedAiMode = llmParsed?.mode ?? getActiveAiMode();
 
+  // The hackathon prototype intentionally demonstrates one task: dairy milk
+  // logging and recall. Keep health/reminder storage and APIs intact for later,
+  // but do not create those records through the primary voice flow.
+  if ((parsed.intent as string) === "log_health" || (parsed.intent as string) === "create_reminder") {
+    return {
+      reply:
+        lang === "hi"
+          ? "इस प्रोटोटाइप में मैं दूध की मात्रा दर्ज कर सकता हूँ और पुराने दूध के रिकॉर्ड बता सकता हूँ। जैसे कहें: गौरी ने आज 8 लीटर दूध दिया।"
+          : "For this prototype, I can record milk yields and recall past milk records. Try saying: Gauri gave 8 litres of milk today.",
+      language: lang,
+      cleanedTranscript,
+      intent: "help",
+      matchedAnimal: animal,
+      facts: [],
+      pendingAction: null,
+      safetyNotice: null,
+      aiMode: "local-nlu",
+    };
+  }
+
   const needsAnimal = [
     "log_health",
     "log_milk",

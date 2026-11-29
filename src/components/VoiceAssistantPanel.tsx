@@ -945,61 +945,13 @@ export function VoiceAssistantPanel({
               {focusAnimal
                 ? `Focused on ${focusAnimal.name} (${focusAnimal.tagNumber})`
                 : aiMode === "local-nlu"
-                  ? "Local farm companion · Offline"
+                  ? "Local farm companion · No AI key needed"
                   : `Farm assistant · ${aiMode === "openai" ? "OpenAI" : "Gemini"}`}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Capture Mode Switcher */}
-            {hdAvailable && browserSpeechNative && (
-              <div
-                role="group"
-                aria-label="Voice recognition mode"
-                className={`inline-flex rounded-lg p-0.5 border ${
-                  isImmersive
-                    ? "border-[var(--stage-border)] bg-[var(--stage-raised)]"
-                    : "border-[var(--border-control)] bg-[var(--bg-page)]"
-                }`}
-              >
-                <button
-                  type="button"
-                  disabled={listening || transcribing}
-                  aria-pressed={captureMode === "hd"}
-                  onClick={() => setCaptureMode("hd")}
-                  className={`inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium transition-colors duration-150 ${
-                    captureMode === "hd"
-                      ? isImmersive
-                        ? "bg-[var(--stage-ink)] text-[var(--stage-bg)]"
-                        : "bg-[var(--accent)] text-[var(--accent-ink)]"
-                      : isImmersive
-                        ? "text-[var(--stage-secondary)] hover:text-[var(--stage-ink)]"
-                        : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                  }`}
-                >
-                  HD voice
-                </button>
-                <button
-                  type="button"
-                  disabled={listening || transcribing}
-                  aria-pressed={captureMode === "browser"}
-                  onClick={() => setCaptureMode("browser")}
-                  className={`inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium transition-colors duration-150 ${
-                    captureMode === "browser"
-                      ? isImmersive
-                        ? "bg-[var(--stage-ink)] text-[var(--stage-bg)]"
-                        : "bg-[var(--accent)] text-[var(--accent-ink)]"
-                      : isImmersive
-                        ? "text-[var(--stage-secondary)] hover:text-[var(--stage-ink)]"
-                        : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                  }`}
-                >
-                  Live
-                </button>
-              </div>
-            )}
-
-            {/* 9-Language Selector */}
+            {/* English and Hindi language selector */}
             <label
               className={`inline-flex h-8 items-center gap-2 rounded-lg px-2.5 border text-xs font-medium transition-colors duration-150 ${
                 isImmersive

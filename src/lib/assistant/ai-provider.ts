@@ -65,7 +65,12 @@ export function isGoogleCloudSpeechUsable(): boolean {
   );
 }
 
+export function isLlmAssistEnabled(): boolean {
+  return process.env.PASHUVAANI_ENABLE_GPT_ASSIST === "true";
+}
+
 export function getActiveAiMode(): AiMode {
+  if (!isLlmAssistEnabled()) return "local-nlu";
   if (isOpenAiUsable()) return "openai";
   if (isGeminiUsable()) return "gemini";
   return "local-nlu";
@@ -234,6 +239,7 @@ async function callBestAvailableLlm(
   userPrompt: string,
   jsonMode = false
 ): Promise<{ text: string; mode: AiMode } | null> {
+  if (!isLlmAssistEnabled()) return null;
   if (isOpenAiUsable()) {
     const text = await callOpenAiText(systemPrompt, userPrompt, jsonMode);
     if (text) return { text, mode: "openai" };
