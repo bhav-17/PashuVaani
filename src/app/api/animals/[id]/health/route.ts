@@ -1,0 +1,55 @@
+import {
+  badRequest,
+  created,
+  notFound,
+  ok,
+  parsePositiveInt,
+  serverError,
+} from "@/lib/http";
+import {
+  createHealthRecord,
+  getAnimalById,
+  listHealthRecords,
+} from "@/lib/repositories/farm-repository";
+import { validateHealthInput } from "@/lib/validation";
+
+export const runtime = "nodejs";
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: rawId } = await context.params;
+    const id = parsePositiveInt(rawId);
+    if (!id) return badRequest("Invalid animal ID.");
+    const animal = getAnimalById(id);
+    if (!animal) return notFound("Animal not found.");
+    const records = listHealthRecords({ animalId: id });
+    return ok({ animal, records });
+  } catch (err) {
+    return serverError(err);
+  }
+}
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: rawId } = await context.params;
+    const id = parsePositiveInt(rawId);
+    if (!id) return badRequest("Invalid animal ID.");
+    const animal = getAnimalById(id);
+    if (!animal) return notFound("Animal not found.");
+
+    const body = (await request.json()) as Record<string, unknown>;
+    const { data, error } = validateHealthInput({ ...body, animalId: id });
+    if (error || !data) return badRequest(error ?? "Invalid health entry.");
+
+    const record = createHealthRecord(data);
+    return created({ record });
+  } catch (err) {
+    return serverError(err);
+  }
+}

@@ -1,0 +1,86 @@
+import {
+  badRequest,
+  notFound,
+  ok,
+  parsePositiveInt,
+  serverError,
+} from "@/lib/http";
+import {
+  deleteReminder,
+  updateReminder,
+} from "@/lib/repositories/farm-repository";
+import { isValidISODate } from "@/lib/dates";
+import {
+  REMINDER_CATEGORIES,
+  type ReminderCategory,
+  type ReminderStatus,
+} from "@/types/animal";
+
+export const runtime = "nodejs";
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: rawId } = await context.params;
+    const id = parsePositiveInt(rawId);
+    if (!id) return badRequest("Invalid reminder ID.");
+
+    const body = (await request.json()) as Record<string, unknown>;
+    const patch: Partial<{
+      title: string;
+      category: ReminderCategory;
+      dueDate: string;
+      notes: string | null;
+      status: ReminderStatus;
+    }> = {};
+
+    if (typeof body.title === "string" && body.title.trim()) {
+      patch.title = body.title.trim();
+    }
+    if (typeof body.category === "string") {
+      if (!REMINDER_CATEGORIES.includes(body.category as ReminderCategory)) {
+        return badRequest("Invalid reminder category.");
+      }
+      patch.category = body.category as ReminderCategory;
+    }
+    if (typeof body.dueDate === "string" && body.dueDate.trim()) {
+      if (!isValidISODate(body.dueDate.trim())) {
+        return badRequest("Due date must be YYYY-MM-DD.");
+      }
+      patch.dueDate = body.dueDate.trim();
+    }
+    if (body.notes !== undefined) {
+      patch.notes =
+        typeof body.notes === "string" && body.notes.trim()
+          ? body.notes.trim()
+          : null;
+    }
+    if (body.status === "pending" || body.status === "completed") {
+      patch.status = body.status;
+    }
+
+    const updated = updateReminder(id, patch);
+    if (!updated) return notFound("Reminder not found.");
+    return ok({ reminder: updated });
+  } catch (err) {
+    return serverError(err);
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: rawId } = await context.params;
+    const id = parsePositiveInt(rawId);
+    if (!id) return badRequest("Invalid reminder ID.");
+    const removed = deleteReminder(id);
+    if (!removed) return notFound("Reminder not found.");
+    return ok({ deleted: true });
+  } catch (err) {
+    return serverError(err);
+  }
+}

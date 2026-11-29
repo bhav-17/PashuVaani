@@ -1,0 +1,30 @@
+import {
+  badRequest,
+  notFound,
+  ok,
+  parsePositiveInt,
+  serverError,
+} from "@/lib/http";
+import {
+  getAnimalById,
+  getTimelineEvents,
+} from "@/lib/repositories/farm-repository";
+
+export const runtime = "nodejs";
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: rawId } = await context.params;
+    const id = parsePositiveInt(rawId);
+    if (!id) return badRequest("Invalid animal ID.");
+    const animal = getAnimalById(id);
+    if (!animal) return notFound("Animal not found.");
+    const timeline = getTimelineEvents({ animalId: id });
+    return ok({ animal, timeline });
+  } catch (err) {
+    return serverError(err);
+  }
+}
