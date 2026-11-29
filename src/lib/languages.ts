@@ -219,8 +219,8 @@ export function detectLanguageFromText(
   const lower = text.toLowerCase();
   const gujaratiMarkers = [
     "aaje", "gaikale", "gai kale", "ketlu", "ketli", "aapyu",
-    "aapiyu", "thayu", "chhe", "che", "nathi", "karjo",
-    "batavo", "kahjo", "tamne", "mare",
+    "aapiyu", "thayu", "chhe", "nathi", "karjo",
+    "batavo", "kahjo", "tamne",
   ];
   const gujaratiMatches = gujaratiMarkers.filter((marker) =>
     lower.includes(marker)
