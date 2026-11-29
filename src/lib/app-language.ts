@@ -7,7 +7,7 @@ const EVENT = "pashuvaani:language-change";
 const COPY: Record<Exclude<LanguageCode, "mr" | "pa" | "ta" | "te" | "kn" | "bn">, Record<string, string>> = {
   en: {},
   hi: {
-    Overview:"मुख्य पृष्ठ", Animals:"पशु", Records:"रिकॉर्ड", Speak:"बोलें",
+    Overview:"मुख्य पृष्ठ", Cow:"गाय", Buffalo:"भैंस", Goat:"बकरी", Sheep:"भेड़", Other:"अन्य", "Filter by species":"पशु के प्रकार से छाँटें", "Could not load milk records.":"दूध के रिकॉर्ड लोड नहीं हो सके।", "Every entry saved by speaking, in one simple history.":"बोलकर दर्ज की गई सभी जानकारी एक ही इतिहास में।", "No records available.":"कोई रिकॉर्ड उपलब्ध नहीं है।", "Try clearing your search or switching species filters.":"खोज हटाएँ या पशु का प्रकार बदलें।", "Reset filters":"फ़िल्टर हटाएँ", "Register your first animal to begin tracking daily care.":"दैनिक देखभाल दर्ज करने के लिए अपना पहला पशु पंजीकृत करें।", "No matching animals found":"कोई मेल खाता पशु नहीं मिला", "Herd directory":"पशु सूची", "Registered animals":"पंजीकृत पशु", "Search name, tag, or breed":"नाम, टैग या नस्ल खोजें", "Latest milk":"नवीनतम दूध", "Care tasks":"देखभाल के काम", Age:"उम्र", Clear:"कोई बकाया नहीं", pending:"बाकी", Animals:"पशु", Records:"रिकॉर्ड", Speak:"बोलें",
     "Your farm has a voice now.":"अब आपका खेत बोलेगा।",
     "Record daily milk and recall past entries just by speaking. No forms, no complicated dashboards.":"रोज़ाना दूध की मात्रा बोलकर दर्ज करें और पुरानी जानकारी पूछें। न फॉर्म भरने की ज़रूरत, न जटिल डैशबोर्ड।",
     "Speak to PashuVaani":"पशुवाणी से बात करें", "Speak naturally. We’ll keep the record.":"स्वाभाविक रूप से बोलें। हम रिकॉर्ड रखेंगे।",
