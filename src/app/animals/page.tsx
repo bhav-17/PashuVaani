@@ -47,14 +47,13 @@ export default function AnimalsDirectoryPage() {
           <p className="meta-label">{t("Herd directory")}</p>
           <h1 className="display-page mt-1">{t("Registered animals")}</h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Each profile holds its own health journal, daily milk record, care
-            schedule, and voice history.
+            {t("Each profile holds its own health journal, daily milk record, care schedule, and voice history.")}
           </p>
         </div>
 
         <Link href="/animals/new" className="pv-btn-primary self-start md:self-auto">
           <Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-          <span>{t("{t("Register animal")}")}</span>
+          <span>{t("Register animal")}</span>
         </Link>
       </header>
 
@@ -98,7 +97,7 @@ export default function AnimalsDirectoryPage() {
                     : "border border-[var(--border-control)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--ink-primary)]"
                 }`}
               >
-                {sp}
+                {t(sp)}
               </button>
             );
           })}
@@ -118,7 +117,7 @@ export default function AnimalsDirectoryPage() {
       ) : animals.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border-control)] bg-[var(--surface)] p-10 text-center">
           <p className="text-lg font-medium text-[var(--ink-primary)]">
-            {t("{t("No matching animals found")}")}
+            {t("No matching animals found")}
           </p>
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">
             {search || species !== "All"
