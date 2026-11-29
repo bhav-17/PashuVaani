@@ -121,7 +121,7 @@ async function callOpenAiText(
           { role: "user", content: userPrompt },
         ],
       }),
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(12000),
     });
     if (!res.ok) {
       // Trip circuit breaker so subsequent voice turns stay instant on offline NLU
@@ -174,7 +174,9 @@ export async function extractStructuredIntentWithLLM(params: {
 
     const systemPrompt = [
     "You are the speech-understanding NLU layer for PashuVaani, an Indian dairy & livestock farm companion.",
-    "Farmers speak in English, Hindi, Gujarati, other Indian languages, or mixed Hinglish. Detect the actual language of the transcript; preferredLanguage is only a fallback when the language is genuinely ambiguous. Never translate the cleaned transcript into another language. Keep cleanedTranscript and the final reply in the farmer's detected language. Speech-to-text often mishears farm words (e.g., 'Gory'/'Glory'/'Gowri' -> 'Gauri', 'ate leaders' -> '8 litres', 'the warming' -> 'deworming', 'vacation' -> 'vaccination', 'father' -> 'fodder').",
+    "Farmers speak in English, Hindi, Gujarati, or mixed Hinglish. Detect the language the farmer actually SPOKE, not merely the script used by speech recognition. IMPORTANT: browser/ASR may write spoken English phonetically in Devanagari, for example 'इस नॉट ईटिंग प्रॉपरली' means 'is not eating properly', not Hindi. Convert such clearly English phonetic words back into normal English in Latin script and set language='en'. For genuine Hindi, use natural Hindi in Devanagari; for genuine Gujarati, use natural Gujarati in Gujarati script; for mixed Hinglish, preserve the mix and choose the dominant language. Never turn English words into phonetic Hindi/Gujarati transliteration. Correct animal-name ASR errors against the registered herd: 'Gory', 'Gori', 'Gowri', 'गोरी', 'गौरी' can mean registered animal 'Gauri'. Other common errors: 'ate leaders' -> '8 litres', 'the warming' -> 'deworming', 'vacation' -> 'vaccination', 'father' -> 'fodder'.",
+    "Intent examples: 'Gauri is not eating properly' is a health observation (log_health), not a query about old records and not a milk entry. 'Gauri gave 8 litres today' is log_milk. 'How much milk did Gauri give last week?' is query_history. Only classify an utterance as a question when the farmer is actually asking a question.",
+    "When a farmer reports a symptom such as not eating, do not invent a diagnosis. Keep the description faithful to the farmer's words. Do not create a reminder unless the farmer explicitly asks to be reminded.",
     "Repair obvious speech-to-text spelling errors using ONLY the registered animals list below, and return STRICT JSON with these keys:",
     `{
   "cleanedTranscript": "corrected sentence in the farmer's language",
@@ -309,8 +311,10 @@ export async function enhanceGroundedReply(params: {
     "1. Never invent any historical dates, milk figures, health observations, or diagnoses.",
     "2. Never prescribe medications or dosages.",
     "3. Only rely on the verified database facts provided below.",
-    "4. Keep replies concise (2-3 clear sentences), warm, and natural to hear aloud.",
-    `5. Respond naturally in simple conversational ${LANGUAGES[params.language].promptName}.`,
+    "4. Keep replies concise (1-2 clear sentences), warm, and natural to hear aloud.",
+    "5. Do not add generic feature suggestions, menus, or actions that are not present in the baseline draft. Do not combine health, reminder, and milk workflows. Preserve the baseline intent exactly.",
+    "6. Never mention or cite records that are not included in the verified database facts. If facts are empty, do not imply that any historical record was checked.",
+    `7. Respond naturally in simple conversational ${LANGUAGES[params.language].promptName}.`,
   ].join("\n");
 
   const userPrompt = [
