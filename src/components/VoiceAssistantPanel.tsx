@@ -829,7 +829,8 @@ export function VoiceAssistantPanel({
   const handleConfirmAction = async (
     turnId: string,
     action: PendingAssistantAction,
-    dbTurnId?: number
+    dbTurnId: number | undefined,
+    responseLanguage: LanguageCode
   ) => {
     setConfirmingId(turnId);
     setMicError(null);
@@ -840,7 +841,7 @@ export function VoiceAssistantPanel({
         body: JSON.stringify({
           confirmAction: action,
           turnId: dbTurnId,
-          language,
+          language: responseLanguage,
           replaceExisting: Boolean(action.existingMilkRecord),
         }),
       });
@@ -1681,7 +1682,8 @@ export function VoiceAssistantPanel({
                               void handleConfirmAction(
                                 turn.id,
                                 pending,
-                                turn.dbTurnId
+                                turn.dbTurnId,
+                                turn.response.language
                               )
                             }
                             className="pv-btn-primary"
