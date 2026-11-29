@@ -160,8 +160,8 @@ export const LANGUAGES: Record<LanguageCode, LanguageConfig> = {
   },
 };
 
-// Prototype language selector is intentionally limited to the two actively demonstrated languages.
-export const LANGUAGE_LIST: LanguageConfig[] = [LANGUAGES.en, LANGUAGES.hi];
+// Languages available in the prototype's voice and text assistant.
+export const LANGUAGE_LIST: LanguageConfig[] = [LANGUAGES.en, LANGUAGES.hi, LANGUAGES.gu];
 
 export function normalizeLanguageCode(raw: unknown): LanguageCode {
   if (
@@ -175,6 +175,13 @@ export function normalizeLanguageCode(raw: unknown): LanguageCode {
 
 export function getSamplePrompts(language: LanguageCode, animalName?: string | null): string[] {
   const name = animalName?.trim() || (language === "hi" ? "गौरी" : "Gauri");
+  if (language === "gu") {
+    return [
+      `${name} એ આજે 8 લિટર દૂધ આપ્યું.`,
+      `${name} એ ગઈકાલે કેટલું દૂધ આપ્યું હતું?`,
+      `${name} એ ગયા અઠવાડિયે કેટલું દૂધ આપ્યું?`,
+    ];
+  }
   if (language === "hi") {
     return [
       `${name} ने आज 8 लीटर दूध दिया।`,
