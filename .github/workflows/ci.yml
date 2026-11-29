@@ -15,16 +15,53 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22.13.0"
           cache: npm
+
       - name: Install dependencies
         run: npm ci
+
       - name: Type-check
         run: npm run typecheck
+
       - name: Lint
         run: npm run lint
+
       - name: Production build
         run: npm run build
+
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build Docker image
+        run: docker compose build
+
+      - name: Start app with Docker Compose (no .env or API keys)
+        run: docker compose up -d
+
+      - name: Smoke-test health API and main screen
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:3000/api/health > /tmp/pashuvaani-health.json; then
+              break
+            fi
+            sleep 2
+          done
+          cat /tmp/pashuvaani-health.json
+          grep -q '"status":"ok"' /tmp/pashuvaani-health.json
+          curl --fail --silent http://127.0.0.1:3000/ > /tmp/pashuvaani-home.html
+          grep -qi 'PashuVaani' /tmp/pashuvaani-home.html
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop containers
+        if: always()
+        run: docker compose down -v

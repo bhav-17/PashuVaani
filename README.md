@@ -109,7 +109,7 @@ If no API keys are provided, PashuVaani automatically runs in **Local NLU** mode
 docker compose up --build
 ```
 
-SQLite data is persisted on the host under `./data/pashuvaani.db` via the `/app/data` volume mount.
+SQLite data is persisted in the named Docker volume `pashuvaani_data` mounted at `/app/data`. Uploaded animal photos are persisted separately in `pashuvaani_uploads` mounted at `/app/public/uploads`. Docker manages both volumes across container restarts.
 
 ---
 
