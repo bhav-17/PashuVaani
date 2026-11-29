@@ -66,7 +66,15 @@ export function isGoogleCloudSpeechUsable(): boolean {
 }
 
 export function isLlmAssistEnabled(): boolean {
-  return process.env.PASHUVAANI_ENABLE_GPT_ASSIST === "true";
+  const hasProviderKey = Boolean(
+    process.env.OPENAI_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim()
+  );
+  // Provider credentials opt into smarter intent repair and grounded phrasing.
+  // Set the flag to false to keep all understanding local and avoid API usage.
+  return (
+    process.env.PASHUVAANI_ENABLE_GPT_ASSIST === "true" ||
+    (hasProviderKey && process.env.PASHUVAANI_ENABLE_GPT_ASSIST !== "false")
+  );
 }
 
 export function getActiveAiMode(): AiMode {
