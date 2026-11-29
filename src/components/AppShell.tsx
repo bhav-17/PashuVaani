@@ -4,15 +4,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, Globe2, Mic, PawPrint } from "lucide-react";
-import { setAppLanguage, useAppLanguage } from "@/lib/app-language";
-import type { LanguageCode } from "@/types/animal";
+import { setAppLanguage, useAppLanguage, type AppLanguage } from "@/lib/app-language";
 
 const PRIMARY_NAV = [
   { href: "/", label: "Overview" },
   { href: "/animals", label: "Animals" },
   { href: "/milk", label: "Records" },
 ];
-const NAV_LANGUAGES: { code: LanguageCode; label: string }[] = [
+const NAV_LANGUAGES: { code: AppLanguage; label: string }[] = [
   { code: "en", label: "English" }, { code: "hi", label: "हिन्दी" }, { code: "gu", label: "ગુજરાતી" },
 ];
 function active(path: string, href: string) {
@@ -43,7 +42,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="hidden sm:flex shrink-0 items-center gap-3">
             <label className="flex h-10 items-center gap-2 rounded-lg border border-[var(--border-control)] bg-[var(--surface)] px-3 text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)]">
               <Globe2 className="h-4 w-4" aria-hidden="true" /><span className="sr-only">Assistant language</span>
-              <select aria-label="Assistant language" value={language} onChange={(event) => setAppLanguage(event.target.value as LanguageCode)} className="max-w-[112px] cursor-pointer bg-transparent text-sm font-medium text-[var(--ink-primary)] outline-none">
+              <select aria-label="Assistant language" value={language} onChange={(event) => setAppLanguage(event.target.value as AppLanguage)} className="max-w-[112px] cursor-pointer bg-transparent text-sm font-medium text-[var(--ink-primary)] outline-none">
                 {NAV_LANGUAGES.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
               </select>
             </label>
