@@ -160,9 +160,8 @@ export const LANGUAGES: Record<LanguageCode, LanguageConfig> = {
   },
 };
 
-export const LANGUAGE_LIST: LanguageConfig[] = SUPPORTED_LANGUAGE_CODES.map(
-  (code) => LANGUAGES[code]
-);
+// Prototype language selector is intentionally limited to the two actively demonstrated languages.
+export const LANGUAGE_LIST: LanguageConfig[] = [LANGUAGES.en, LANGUAGES.hi];
 
 export function normalizeLanguageCode(raw: unknown): LanguageCode {
   if (
@@ -174,80 +173,20 @@ export function normalizeLanguageCode(raw: unknown): LanguageCode {
   return "en";
 }
 
-export function getSamplePrompts(
-  language: LanguageCode,
-  animalName?: string | null
-): string[] {
-  const name = animalName?.trim();
-  if (!name) {
-    return LANGUAGES[language].samplePrompts;
+export function getSamplePrompts(language: LanguageCode, animalName?: string | null): string[] {
+  const name = animalName?.trim() || (language === "hi" ? "गौरी" : "Gauri");
+  if (language === "hi") {
+    return [
+      `${name} ने आज 8 लीटर दूध दिया।`,
+      `${name} ने कल कितना दूध दिया था?`,
+      `${name} ने पिछले हफ्ते कितना दूध दिया?`,
+    ];
   }
-
-  switch (language) {
-    case "hi":
-      return [
-        `आज ${name} ठीक से चारा नहीं खा रही है।`,
-        `${name} ने आज 8 लीटर दूध दिया।`,
-        `कल ${name} के डॉक्टर चेकअप की याद दिलाना।`,
-        `आज ${name} के साथ क्या हुआ?`,
-      ];
-    case "mr":
-      return [
-        `आज ${name} नीट चारा खात नाहीये.`,
-        `${name} ने आज 8 लिटर दूध दिले.`,
-        `उद्या ${name} च्या डॉक्टर तपासणीची आठवण करून द्या.`,
-        `आज ${name} चे काय झाले?`,
-      ];
-    case "gu":
-      return [
-        `આજે ${name} બરાબર ઘાસચારો ખાતી નથી.`,
-        `${name} એ આજે 8 લિટર દૂધ આપ્યું.`,
-        `કાલે ${name} ના ડૉક્ટર ચેકઅપની યાદ અપાવજો.`,
-        `આજે ${name} સાથે શું થયું?`,
-      ];
-    case "pa":
-      return [
-        `ਅੱਜ ${name} ਠੀਕ ਤਰ੍ਹਾਂ ਚਾਰਾ ਨਹੀਂ ਖਾ ਰਹੀ।`,
-        `${name} ਨੇ ਅੱਜ 8 ਲੀਟਰ ਦੁੱਧ ਦਿੱਤਾ।`,
-        `ਕੱਲ੍ਹ ${name} ਦੇ ਡਾਕਟਰ ਚੈੱਕਅਪ ਦੀ ਯਾਦ ਦਿਵਾਉਣਾ।`,
-        `ਅੱਜ ${name} ਨਾਲ ਕੀ ਹੋਇਆ?`,
-      ];
-    case "ta":
-      return [
-        `இன்று ${name} சரியாக தீவனம் சாப்பிடவில்லை.`,
-        `${name} இன்று 8 லிட்டர் பால் கொடுத்தாள்.`,
-        `நாளை ${name} கால்நடை மருத்துவர் பரிசோதனையை நினைவூட்டு.`,
-        `இன்று ${name} என்ன நடந்தது?`,
-      ];
-    case "te":
-      return [
-        `ఈరోజు ${name} సరిగ్గా మేత తినడం లేదు.`,
-        `${name} ఈరోజు 8 లీటర్ల పాలు ఇచ్చింది.`,
-        `రేపు ${name} వెటర్నరీ చెకప్ గుర్తు చేయండి.`,
-        `ఈరోజు ${name} ఏమైంది?`,
-      ];
-    case "kn":
-      return [
-        `ಇಂದು ${name} ಸರಿಯಾಗಿ ಮೇವು ತಿನ್ನುತ್ತಿಲ್ಲ.`,
-        `${name} ಇಂದು 8 ಲೀಟರ್ ಹಾಲು ಕೊಟ್ಟಿದ್ದಾಳೆ.`,
-        `ನಾಳೆ ${name} ಪಶುವೈದ್ಯ ತಪಾಸಣೆ ನೆನಪಿಸಿ.`,
-        `ಇಂದು ${name} ಏನಾಯಿತು?`,
-      ];
-    case "bn":
-      return [
-        `আজ ${name} ঠিকমতো খাবার খাচ্ছে না।`,
-        `${name} আজ 8 লিটার দুধ দিয়েছে।`,
-        `আগামীকাল ${name} এর পশুচিকিৎসক দেখানোর কথা মনে করিয়ে দিও।`,
-        `আজ ${name} এর কী হয়েছে?`,
-      ];
-    default:
-      return [
-        `Today ${name} is not eating properly.`,
-        `${name} gave 8 litres of milk today.`,
-        `Remind me to take ${name} for a veterinary checkup tomorrow.`,
-        `What happened to ${name} today?`,
-      ];
-  }
+  return [
+    `${name} gave 8 litres of milk today.`,
+    `How much milk did ${name} give yesterday?`,
+    `How much milk did ${name} give last week?`,
+  ];
 }
 
 export function detectLanguageFromText(

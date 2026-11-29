@@ -6,36 +6,21 @@ PashuVaani is a voice-first livestock management and animal-care companion built
 
 ---
 
-## Core Features
+## Prototype Scope
 
-1. **Voice Livestock Assistant (`/assistant` & Dashboard Spotlight)**
-   - Browser-native **Web Speech API** (`SpeechRecognition` / `webkitSpeechRecognition`) with microphone permission handling, live listening pulse, interim transcript preview, and spoken replies via `speechSynthesis` (with mute toggle).
-   - Local intent parsing recognizes common farm-care phrases across nine Indian language scripts; localized assistant reply templates are currently strongest in **English (`en-IN`)** and **Hindi (`hi-IN`)**. Text input is always available.
-   - **Confirmation-before-save workflow**: extracts structured animal, category, quantity, and date details for confirmation before writing to SQLite.
-   - **Contextual Memory & Grounded Retrieval**: queries actual SQLite records first and displays verified database facts used in each answer.
-   - **Zero-Key Operation**: recording, local intent parsing, confirmation, and database retrieval work without paid AI API keys. Browser microphone recognition depends on browser support and may require an internet connection; text input remains the reliable fallback.
+PashuVaani is intentionally focused on one end-to-end task: **recording and recalling daily dairy milk entries by voice**.
 
-2. **Farm Dashboard (`/`)**
-   - Real SQLite-backed KPIs (total animals + species breakdown, today's milk production, recorded-day average, pending/overdue reminders, and recent health alerts).
-   - Interactive 14-day Recharts milk production area chart.
-   - Embedded Voice Assistant spotlight and quick actions.
+1. **Speak first:** farmers say a natural phrase such as "Gauri ne aaj 8 litre doodh diya".
+2. **Local understanding:** local NLU identifies the animal, quantity and date without requiring an AI API key.
+3. **Confirm before saving:** the farmer reviews the extracted milk entry before it is written to SQLite.
+4. **Recall from memory:** ask how much milk an animal gave yesterday or last week; answers are grounded in saved records.
+5. **Simple supporting screens:** basic animal profiles and a read-only milk record history.
 
-3. **Animal Management & Chronological Activity Timeline (`/animals`, `/animals/new`, `/animals/[id]`)**
-   - Register animals with tag uniqueness validation, search by name/tag/breed, and filter by species.
-   - Individual animal profiles combining a unified chronological **Activity Timeline** (health, milk, reminder creation, and completion linked to source records), health history, milk charts, reminders, and animal-focused voice chat.
-   - Initial database seed includes **Gauri** (`COW-001`, Cow, Gir, Female, ID `1`) so demonstrations work immediately without fabricated statistics.
+The prototype's primary language options are **Hindi and English**. The NLU contains additional phrase patterns, but those are not presented as fully supported localized experiences.
 
-4. **Health Records (`/health`)**
-   - Categories: `General Observation`, `Symptoms`, `Vaccination`, `Treatment`, `Veterinary Visit`, `Other`.
-   - Search, animal filter, category filter, and explicit veterinary safety guidance for serious symptoms (never invents diagnoses or prescriptions).
+Optional GPT/Gemini phrasing and LLM intent repair are **disabled by default**. They can only be enabled explicitly with `PASHUVAANI_ENABLE_GPT_ASSIST=true` and valid provider credentials. The core demo never depends on them.
 
-5. **Milk Production Management (`/milk`)**
-   - Daily milk recording with duplicate-date conflict protection (prompts before replacing an existing daily total for the same animal & date).
-   - Tracks daily yield, cumulative total, per-recorded-day average, and 14-day trends.
-
-6. **Care Reminders (`/reminders`)**
-   - Categories: `Vaccination`, `Deworming`, `Veterinary Appointment`, `Medicine`, `General Care`, `Other`.
-   - Supports creating, completing, reopening, rescheduling, deleting, and filtering by `Pending`, `Overdue`, `Completed`, or `All`.
+Health notes and reminders remain in the underlying data/API layer for future expansion and safety continuity, but they are not part of the main prototype navigation or demo flow.
 
 ---
 
@@ -88,7 +73,7 @@ npm start
 
 ## Optional AI Provider Configuration
 
-Copy `.env.example` to `.env.local` only if you want optional server-side LLM phrasing on top of verified database context:
+Copy `.env.example` to `.env.local` only if you explicitly want to experiment with optional GPT/Gemini assistance:
 
 ```bash
 cp .env.example .env.local
@@ -96,10 +81,11 @@ cp .env.example .env.local
 
 Supported environment variables:
 - `PASHUVAANI_DB_PATH` — Optional SQLite path override (defaults to `./data/pashuvaani.db`)
+- `PASHUVAANI_ENABLE_GPT_ASSIST=true` — Explicit opt-in switch for optional LLM assistance (disabled by default)
 - `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` — Optional OpenAI-compatible chat endpoint
 - `GEMINI_API_KEY`, `GEMINI_MODEL` — Optional Google Gemini endpoint
 
-If no API keys are provided, PashuVaani automatically runs in **Local NLU** mode with recording, retrieval, and confirmation capabilities. This removes the need for paid AI services; it does not guarantee offline microphone transcription because browser speech recognition may use network services.
+The core prototype always runs in **Local NLU** mode by default, even if provider keys happen to be present. It never requires paid AI services for milk recording or history retrieval. This removes the need for paid AI services; it does not guarantee offline microphone transcription because browser speech recognition may use network services.
 
 ---
 
@@ -115,17 +101,12 @@ SQLite data is persisted in the named Docker volume `pashuvaani_data` mounted at
 
 ## Live Demonstration Script
 
-1. **Open Dashboard (`/`)**: Verify real farm metrics and registered cow **Gauri (`COW-001`)**.
-2. **Log Health Observation via Voice/Text**: Say `"Today Gauri is not eating properly."` -> Review extracted card (`Gauri`, `Symptoms`) -> Click **Confirm & Save**.
-3. **Record Daily Milk**: Say `"Gauri gave 8 litres of milk today."` -> Review extracted card -> Click **Confirm & Save**.
-4. **Create Reminder**: Say `"Remind me to take Gauri for a veterinary checkup tomorrow."` -> Review extracted card -> Click **Confirm & Save**.
-5. **Recall Today's Events**: Ask `"What happened to Gauri today?"` -> Assistant retrieves both the health observation and milk entry from SQLite.
-6. **Recall Historical Events**: Ask `"What happened to Gauri last week?"` -> Assistant searches the previous seven complete days and returns dated health, milk, and care records from SQLite (or clearly says when none exist).
-7. **Test Honest Trend Comparison**: Ask `"Has Gauri's milk production changed?"` -> Assistant reports the exact single recorded entry and explains honestly that more historical days are needed to compare a trend.
-8. **Inspect Animal Profile (`/animals/1`)**: View Gauri's health history, milk records, reminders, and unified Activity Timeline.
-9. **Open Reminders Page (`/reminders`)**: View, complete, reschedule, or delete the newly created veterinary checkup reminder.
-
----
+1. Open the dashboard and select **Speak**.
+2. Say: `"Gauri ne aaj 8 litre doodh diya."`
+3. Review the detected animal, quantity and date, then confirm the save.
+4. Ask: `"Gauri ne pichhle hafte kitna doodh diya?"`
+5. Verify the assistant reads actual dated records from SQLite, or clearly says no records were found.
+6. Open **Animals** or **Records** only to inspect saved information; do not use a manual form for the core demo.
 
 ## API Reference
 
