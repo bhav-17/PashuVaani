@@ -11,12 +11,12 @@ PashuVaani is a voice-first livestock management and animal-care companion built
 PashuVaani is intentionally focused on one end-to-end task: **recording and recalling daily dairy milk entries by voice**.
 
 1. **Speak first:** farmers say a natural phrase such as "Gauri ne aaj 8 litre doodh diya".
-2. **Local understanding:** local NLU identifies the animal, quantity and date without requiring an AI API key.
+2. **OpenAI understanding:** OpenAI interprets natural speech, corrects transcription errors, and extracts the animal, quantity, date, and intent. Browser/local fallback remains available without an API key.
 3. **Confirm before saving:** the farmer reviews the extracted milk entry before it is written to SQLite.
 4. **Recall from memory:** ask how much milk an animal gave yesterday or last week; answers are grounded in saved records.
 5. **Simple supporting screens:** basic animal profiles and a read-only milk record history.
 
-The voice assistant supports **automatic Hindi, Gujarati, and Indian English detection**, plus a manual language override. Native Hindi/Gujarati scripts and common romanized Hindi/Gujarati phrases are detected after transcription. Replies use the detected language for both on-screen text and speech.
+The voice assistant supports **automatic Hindi, Gujarati, and Indian English detection**, plus a manual language override. OpenAI transcribes the original speech, detects the language, interprets the farmer's intent, and generates replies in that language for both on-screen text and speech.
 
 OpenAI is the only cloud AI provider: it handles audio transcription, structured intent understanding, transcript correction, grounded reply generation, and speech synthesis. The model detects Hindi, Gujarati, Indian English, and mixed-language speech from the audio when Auto mode is selected. Browser speech recognition and browser speech synthesis remain no-key fallbacks so the prototype can still start without credentials.
 
