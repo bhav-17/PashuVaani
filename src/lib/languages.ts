@@ -200,64 +200,40 @@ export function detectLanguageFromText(
   text: string,
   fallback: LanguageCode = "en"
 ): LanguageCode {
-  if (/[\u0A80-\u0AFF]/.test(text)) return "gu"; // Gujarati
-  if (/[\u0A00-\u0A7F]/.test(text)) return "pa"; // Gurmukhi (Punjabi)
-  if (/[\u0B80-\u0BFF]/.test(text)) return "ta"; // Tamil
-  if (/[\u0C00-\u0C7F]/.test(text)) return "te"; // Telugu
-  if (/[\u0C80-\u0CFF]/.test(text)) return "kn"; // Kannada
-  if (/[\u0980-\u09FF]/.test(text)) return "bn"; // Bengali
-  if (/[\u0900-\u097F]/.test(text)) {
-    // Distinguish Marathi vs Hindi when Devanagari script is detected
+  // Native scripts are the most reliable signal and take precedence over UI preference.
+  if (/[\\u0A80-\\u0AFF]/.test(text)) return "gu";
+  if (/[\\u0A00-\\u0A7F]/.test(text)) return "pa";
+  if (/[\\u0B80-\\u0BFF]/.test(text)) return "ta";
+  if (/[\\u0C00-\\u0C7F]/.test(text)) return "te";
+  if (/[\\u0C80-\\u0CFF]/.test(text)) return "kn";
+  if (/[\\u0980-\\u09FF]/.test(text)) return "bn";
+  if (/[\\u0900-\\u097F]/.test(text)) {
     if (/(आहे|नाहीये|उद्या|दिले|तपासणी|आठवण|झाले|माझ्या|गाईने)/.test(text)) {
       return "mr";
     }
     return fallback === "mr" ? "mr" : "hi";
   }
 
+  // Romanized Gujarati is common in WhatsApp-style farmer speech.
+  // Avoid generic shared words (doodh/litre) as the sole language signal.
   const lower = text.toLowerCase();
-  const romanGujaratiMarkers = [
+  const gujaratiMarkers = [
     "aaje", "gaikale", "gai kale", "ketlu", "ketli", "aapyu",
     "aapiyu", "thayu", "chhe", "che", "nathi", "karjo",
-    "batavo", "kahjo", "doodh", "litre",
+    "batavo", "kahjo", "tamne", "mare",
   ];
-  const gujaratiMatches = romanGujaratiMarkers.filter((word) =>
-    new RegExp(`\\b${word.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\  const lower = text.toLowerCase();
-  const romanHindiMarkers = [
-    "aaj",
-    "kal",
-    "doodh",
-    "dudh",
-    "chara",
-    "khana",
-    "nahi",
-    "nahin",
-    "bukhar",
-    "bimar",
-    "yaad",
-    "dilana",
-    "litr",
-    "diya",
-    "hai",
-    "kya",
-    "hua",
-  ];
-  const matches = romanHindiMarkers.filter((w) => lower.includes(w)).length;
-  if (matches >= 2) {
-    return fallback === "mr" || fallback === "gu" || fallback === "pa"
-      ? fallback
-      : "hi";
-  }
-  return fallback;")}\\b`, "i").test(lower)
+  const gujaratiMatches = gujaratiMarkers.filter((marker) =>
+    lower.includes(marker)
   ).length;
-  if (gujaratiMatches >= 2) return "gu";
+  if (gujaratiMatches >= 1) return "gu";
 
-  const romanHindiMarkers = [
+  const hindiMarkers = [
     "aaj", "kal", "doodh", "dudh", "chara", "khana", "nahi",
     "nahin", "bukhar", "bimar", "yaad", "dilana", "litr",
     "diya", "hai", "kya", "hua", "kitna", "kitni",
   ];
-  const hindiMatches = romanHindiMarkers.filter((word) =>
-    new RegExp(`\\b${word}\\b`, "i").test(lower)
+  const hindiMatches = hindiMarkers.filter((marker) =>
+    lower.includes(marker)
   ).length;
   if (hindiMatches >= 2) return "hi";
 
