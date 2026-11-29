@@ -91,7 +91,7 @@ function subscribe(callback: () => void) {
 }
 
 export function useAppLanguage(): { language: AppLanguage; t: (key: string) => string } {
-  const language = useSyncExternalStore(subscribe, getAppLanguage, () => "en");
+  const language = useSyncExternalStore<AppLanguage>(subscribe, getAppLanguage, () => "en");
   const dictionary = language === "hi" ? HI : language === "gu" ? GU : {};
   return { language, t: (key: string) => dictionary[key] ?? key };
 }
