@@ -132,12 +132,8 @@ export function VoiceAssistantPanel({
   onDataMutated,
 }: VoiceAssistantPanelProps) {
   const { language: appLanguage } = useAppLanguage();
-  const [language, setLanguage] = useState<LanguageCode | "auto">(initialLanguage === "auto" ? appLanguage : initialLanguage);
-
-  // Keep the voice capture language in sync with the global language selector.
-  useEffect(() => {
-    if (initialLanguage === "auto") setLanguage(appLanguage);
-  }, [appLanguage, initialLanguage]);
+  const [languageOverride, setLanguageOverride] = useState<LanguageCode | "auto" | null>(null);
+  const language = languageOverride ?? (initialLanguage === "auto" ? appLanguage : initialLanguage);
   const [speechOutput, setSpeechOutput] = useState(true);
   const [speechOverrideUnsupported, setSpeechOverrideUnsupported] =
     useState(false);
@@ -986,7 +982,7 @@ export function VoiceAssistantPanel({
                 value={language}
                 onChange={(e) => {
                   const next = e.target.value as LanguageCode | "auto";
-                  setLanguage(next);
+                  setLanguageOverride(next);
                   if (next !== "auto" && (next === "en" || next === "hi" || next === "gu")) {
                     setAppLanguage(next);
                   }
