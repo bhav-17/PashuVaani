@@ -911,12 +911,7 @@ export function VoiceAssistantPanel({
   };
 
   const replaySpeech = (text: string, lang: LanguageCode) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = LANGUAGES[lang].speechLocale;
-    utterance.rate = 0.96;
-    window.speechSynthesis.speak(utterance);
+    void speakReply(text, lang);
   };
 
   const latestTurn = turns[0] ?? null;
