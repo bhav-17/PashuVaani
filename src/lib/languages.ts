@@ -215,6 +215,13 @@ export function detectLanguageFromText(
   }
 
   const lower = text.toLowerCase();
+  const romanGujaratiMarkers = [
+    "aaje", "gaikale", "gai kale", "ketlu", "ketli", "aapyu",
+    "aapiyu", "thayu", "chhe", "che", "nathi", "karjo",
+    "batavo", "kahjo", "doodh", "litre",
+  ];
+  const gujaratiMatches = romanGujaratiMarkers.filter((word) =>
+    new RegExp(`\\b${word.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\  const lower = text.toLowerCase();
   const romanHindiMarkers = [
     "aaj",
     "kal",
@@ -240,5 +247,19 @@ export function detectLanguageFromText(
       ? fallback
       : "hi";
   }
+  return fallback;")}\\b`, "i").test(lower)
+  ).length;
+  if (gujaratiMatches >= 2) return "gu";
+
+  const romanHindiMarkers = [
+    "aaj", "kal", "doodh", "dudh", "chara", "khana", "nahi",
+    "nahin", "bukhar", "bimar", "yaad", "dilana", "litr",
+    "diya", "hai", "kya", "hua", "kitna", "kitni",
+  ];
+  const hindiMatches = romanHindiMarkers.filter((word) =>
+    new RegExp(`\\b${word}\\b`, "i").test(lower)
+  ).length;
+  if (hindiMatches >= 2) return "hi";
+
   return fallback;
 }
