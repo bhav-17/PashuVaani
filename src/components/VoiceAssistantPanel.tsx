@@ -130,7 +130,7 @@ export function VoiceAssistantPanel({
   initialLanguage = "en",
   onDataMutated,
 }: VoiceAssistantPanelProps) {
-  const [language, setLanguage] = useState<LanguageCode>(initialLanguage);
+  const [language, setLanguage] = useState<LanguageCode | "auto">("auto");
   const [speechOutput, setSpeechOutput] = useState(true);
   const [speechOverrideUnsupported, setSpeechOverrideUnsupported] =
     useState(false);
@@ -234,7 +234,8 @@ export function VoiceAssistantPanel({
           const hasBrowserSpeech = Boolean(
             win.SpeechRecognition || win.webkitSpeechRecognition
           );
-          setCaptureMode(hasBrowserSpeech ? "browser" : canHd ? "hd" : "browser");
+          // Auto language detection needs the recorded-audio cloud path when available.
+          setCaptureMode(canHd ? "hd" : hasBrowserSpeech ? "browser" : "browser");
         }
       )
       .catch(() => {});
@@ -328,15 +329,32 @@ export function VoiceAssistantPanel({
   }, [stopAudioMeter]);
 
   const speakReply = useCallback(
-    (text: string, lang: LanguageCode) => {
-      if (
-        !speechOutput ||
-        typeof window === "undefined" ||
-        !("speechSynthesis" in window)
-      ) {
-        return;
+    async (text: string, lang: LanguageCode) => {
+      if (!speechOutput || typeof window === "undefined") return;
+
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+
+      // Prefer natural Google/OpenAI speech when configured; retain browser TTS
+      // as a zero-key fallback so the prototype remains fully runnable.
+      try {
+        const response = await fetch("/api/assistant/speak", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, language: lang }),
+        });
+        if (response.ok && response.headers.get("content-type")?.includes("audio")) {
+          const audioUrl = URL.createObjectURL(await response.blob());
+          const audio = new Audio(audioUrl);
+          audio.onended = () => URL.revokeObjectURL(audioUrl);
+          audio.onerror = () => URL.revokeObjectURL(audioUrl);
+          await audio.play();
+          return;
+        }
+      } catch {
+        // Browser speech is the resilient fallback if cloud TTS is unavailable.
       }
-      window.speechSynthesis.cancel();
+
+      if (!("speechSynthesis" in window)) return;
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = LANGUAGES[lang].speechLocale;
       utterance.rate = 0.96;
@@ -359,7 +377,7 @@ export function VoiceAssistantPanel({
         const payload = JSON.stringify({
           message: cleaned,
           alternatives: alternatives?.length ? alternatives : undefined,
-          language,
+          language: language === "auto" ? "en" : language,
           focusAnimalId,
         });
 
@@ -590,7 +608,7 @@ export function VoiceAssistantPanel({
     const recognition = new Ctor();
     const isAndroid =
       typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
-    recognition.lang = LANGUAGES[language].speechLocale;
+    recognition.lang = language === "auto" ? "hi-IN" : LANGUAGES[language].speechLocale;
     recognition.interimResults = true;
     // Continuous mode on desktop prevents mid-sentence cutoff during pauses;
     // Android Chrome works more cleanly with single-shot to avoid duplicated segments.
@@ -967,13 +985,16 @@ export function VoiceAssistantPanel({
               <select
                 aria-label="Voice assistant language"
                 value={language}
-                onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+                onChange={(e) => setLanguage(e.target.value as LanguageCode | "auto")}
                 className={`bg-transparent text-xs font-medium focus:outline-none cursor-pointer pr-1 ${
                   isImmersive
                     ? "text-[var(--stage-ink)]"
                     : "text-[var(--ink-primary)]"
                 }`}
               >
+                <option value="auto" className="bg-[var(--surface)] text-[var(--ink-primary)]">
+                  Auto-detect (Hindi / Gujarati / English)
+                </option>
                 {LANGUAGE_LIST.map((lang) => (
                   <option
                     key={lang.code}
