@@ -11,14 +11,11 @@ import {
   type ReminderCategory,
 } from "@/types/animal";
 
-export type AiMode = "local-nlu" | "openai" | "gemini";
+export type AiMode = "local-nlu" | "openai";
 
 const COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes cooldown after auth/quota/network failure
 let openAiBlockedUntil = 0;
-let geminiBlockedUntil = 0;
-let googleSpeechBlockedUntil = 0;
 let openAiVerifiedHealthy: boolean | null = null;
-let geminiVerifiedHealthy: boolean | null = null;
 
 export function markOpenAiUnavailable(cooldownMs = COOLDOWN_MS) {
   openAiBlockedUntil = Date.now() + cooldownMs;
@@ -28,41 +25,6 @@ export function markOpenAiUnavailable(cooldownMs = COOLDOWN_MS) {
 export function markOpenAiHealthy() {
   openAiBlockedUntil = 0;
   openAiVerifiedHealthy = true;
-}
-
-export function markGeminiUnavailable(cooldownMs = COOLDOWN_MS) {
-  geminiBlockedUntil = Date.now() + cooldownMs;
-  geminiVerifiedHealthy = false;
-}
-
-export function markGeminiHealthy() {
-  geminiBlockedUntil = 0;
-  geminiVerifiedHealthy = true;
-}
-
-export function markGoogleSpeechUnavailable(cooldownMs = COOLDOWN_MS) {
-  googleSpeechBlockedUntil = Date.now() + cooldownMs;
-}
-
-export function isOpenAiUsable(): boolean {
-  return (
-    Boolean(process.env.OPENAI_API_KEY?.trim()) &&
-    Date.now() >= openAiBlockedUntil
-  );
-}
-
-export function isGeminiUsable(): boolean {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  return (
-    Boolean(key && key.startsWith("AIza")) && Date.now() >= geminiBlockedUntil
-  );
-}
-
-export function isGoogleCloudSpeechUsable(): boolean {
-  return (
-    Boolean(process.env.GOOGLE_CLOUD_SPEECH_API_KEY?.trim()) &&
-    Date.now() >= googleSpeechBlockedUntil
-  );
 }
 
 export function isLlmAssistEnabled(): boolean {
@@ -81,11 +43,7 @@ export function getActiveAiMode(): AiMode {
   return "local-nlu";
 }
 
-export type TranscriptionEngine =
-  | "google-cloud-stt"
-  | "gemini-audio"
-  | "openai-transcribe"
-  | "browser-speech";
+export type TranscriptionEngine = "openai-transcribe" | "browser-speech";
 
 export function getBestTranscriptionEngine(): TranscriptionEngine {
   if (isOpenAiUsable() && openAiVerifiedHealthy !== false)
@@ -182,57 +140,6 @@ async function callOpenAiText(
     return text;
   } catch {
     markOpenAiUnavailable(60_000);
-    return null;
-  }
-}
-
-async function callGeminiText(
-  systemPrompt: string,
-  userPrompt: string,
-  jsonMode = false
-): Promise<string | null> {
-  if (!isGeminiUsable()) return null;
-  const apiKey = process.env.GEMINI_API_KEY!.trim();
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
-
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        model
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-          generationConfig: {
-            temperature: 0.1,
-            ...(jsonMode ? { responseMimeType: "application/json" } : {}),
-          },
-        }),
-        signal: AbortSignal.timeout(4500),
-      }
-    );
-    if (!res.ok) {
-      if (
-        res.status === 400 ||
-        res.status === 401 ||
-        res.status === 403 ||
-        res.status === 429
-      ) {
-        markGeminiUnavailable();
-      } else {
-        markGeminiUnavailable(60_000);
-      }
-      return null;
-    }
-    const json = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    return json.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? null;
-  } catch {
-    markGeminiUnavailable(60_000);
     return null;
   }
 }
