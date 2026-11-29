@@ -66,9 +66,7 @@ export function isGoogleCloudSpeechUsable(): boolean {
 }
 
 export function isLlmAssistEnabled(): boolean {
-  const hasProviderKey = Boolean(
-    process.env.OPENAI_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim()
-  );
+  const hasProviderKey = Boolean(process.env.OPENAI_API_KEY?.trim());
   // Provider credentials opt into smarter intent repair and grounded phrasing.
   // Set the flag to false to keep all understanding local and avoid API usage.
   return (
@@ -80,7 +78,6 @@ export function isLlmAssistEnabled(): boolean {
 export function getActiveAiMode(): AiMode {
   if (!isLlmAssistEnabled()) return "local-nlu";
   if (isOpenAiUsable()) return "openai";
-  if (isGeminiUsable()) return "gemini";
   return "local-nlu";
 }
 
@@ -91,8 +88,6 @@ export type TranscriptionEngine =
   | "browser-speech";
 
 export function getBestTranscriptionEngine(): TranscriptionEngine {
-  if (isGoogleCloudSpeechUsable()) return "google-cloud-stt";
-  if (isGeminiUsable() && geminiVerifiedHealthy !== false) return "gemini-audio";
   if (isOpenAiUsable() && openAiVerifiedHealthy !== false)
     return "openai-transcribe";
   return "browser-speech";
@@ -247,16 +242,9 @@ async function callBestAvailableLlm(
   userPrompt: string,
   jsonMode = false
 ): Promise<{ text: string; mode: AiMode } | null> {
-  if (!isLlmAssistEnabled()) return null;
-  if (isOpenAiUsable()) {
-    const text = await callOpenAiText(systemPrompt, userPrompt, jsonMode);
-    if (text) return { text, mode: "openai" };
-  }
-  if (isGeminiUsable()) {
-    const text = await callGeminiText(systemPrompt, userPrompt, jsonMode);
-    if (text) return { text, mode: "gemini" };
-  }
-  return null;
+  if (!isLlmAssistEnabled() || !isOpenAiUsable()) return null;
+  const text = await callOpenAiText(systemPrompt, userPrompt, jsonMode);
+  return text ? { text, mode: "openai" } : null;
 }
 
 export async function extractStructuredIntentWithLLM(params: {
