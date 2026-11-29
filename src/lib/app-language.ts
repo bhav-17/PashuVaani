@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from "react";
-import type { LanguageCode } from "@/types/animal";
 
 const KEY = "pashuvaani-language";
 const EVENT = "pashuvaani:language-change";
