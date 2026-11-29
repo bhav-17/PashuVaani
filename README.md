@@ -2,7 +2,7 @@
 
 **Core identity:** Intelligence. **Primary experience:** Voice.
 
-PashuVaani is a voice-first livestock management and animal-care companion built with Next.js App Router, TypeScript, Tailwind CSS, Recharts, and SQLite (`better-sqlite3`). Farmers can speak naturally (or type when voice recognition is unavailable) in English or Hindi to log health observations, record daily milk yields, schedule reminders, and ask historical questions backed by real database records.
+PashuVaani is a voice-first livestock management and animal-care companion built with Next.js App Router, TypeScript, Tailwind CSS, Recharts, and Node.js's built-in SQLite engine. Farmers can speak naturally (or type when voice recognition is unavailable) to log health observations, record daily milk yields, schedule reminders, and ask historical questions backed by real database records.
 
 ---
 
@@ -10,10 +10,10 @@ PashuVaani is a voice-first livestock management and animal-care companion built
 
 1. **Voice Livestock Assistant (`/assistant` & Dashboard Spotlight)**
    - Browser-native **Web Speech API** (`SpeechRecognition` / `webkitSpeechRecognition`) with microphone permission handling, live listening pulse, interim transcript preview, and spoken replies via `speechSynthesis` (with mute toggle).
-   - Bilingual **English (`en-IN`)** and **Hindi (`hi-IN`)** support, including Devanagari & Romanized Hindi NLU and text input fallback.
+   - Local intent parsing recognizes common farm-care phrases across nine Indian language scripts; localized assistant reply templates are currently strongest in **English (`en-IN`)** and **Hindi (`hi-IN`)**. Text input is always available.
    - **Confirmation-before-save workflow**: extracts structured animal, category, quantity, and date details for confirmation before writing to SQLite.
    - **Contextual Memory & Grounded Retrieval**: queries actual SQLite records first and displays verified database facts used in each answer.
-   - **Zero-Key Offline Resilience**: runs completely without paid API keys via a local bilingual NLU engine, and optionally enhances grounded responses via server-side OpenAI-compatible or Gemini APIs when configured.
+   - **Zero-Key Operation**: recording, local intent parsing, confirmation, and database retrieval work without paid AI API keys. Browser microphone recognition depends on browser support and may require an internet connection; text input remains the reliable fallback.
 
 2. **Farm Dashboard (`/`)**
    - Real SQLite-backed KPIs (total animals + species breakdown, today's milk production, recorded-day average, pending/overdue reminders, and recent health alerts).
@@ -54,14 +54,14 @@ PashuVaani is a voice-first livestock management and animal-care companion built
 - **Framework:** Next.js 16 (App Router, Node.js runtime for API routes)
 - **Language:** TypeScript (`strict: true`)
 - **UI & Charts:** React 19, Tailwind CSS v4, Lucide React, Recharts
-- **Database:** SQLite (`better-sqlite3`) with WAL mode, foreign keys, and parameterized queries
+- **Database:** Node.js built-in `node:sqlite` with WAL mode, foreign keys, and parameterized queries
 
 ---
 
 ## Local Setup (No API Keys Required)
 
 ### Prerequisites
-- Node.js 20+ (tested on Node 26)
+- Node.js 22.13+ (required for the built-in `node:sqlite` API used by this project)
 - npm
 
 ### Run Locally
@@ -99,7 +99,7 @@ Supported environment variables:
 - `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` — Optional OpenAI-compatible chat endpoint
 - `GEMINI_API_KEY`, `GEMINI_MODEL` — Optional Google Gemini endpoint
 
-If no API keys are provided, PashuVaani automatically runs in **Offline Local NLU** mode with full recording, retrieval, and confirmation capabilities.
+If no API keys are provided, PashuVaani automatically runs in **Local NLU** mode with recording, retrieval, and confirmation capabilities. This removes the need for paid AI services; it does not guarantee offline microphone transcription because browser speech recognition may use network services.
 
 ---
 
@@ -120,9 +120,10 @@ SQLite data is persisted on the host under `./data/pashuvaani.db` via the `/app/
 3. **Record Daily Milk**: Say `"Gauri gave 8 litres of milk today."` -> Review extracted card -> Click **Confirm & Save**.
 4. **Create Reminder**: Say `"Remind me to take Gauri for a veterinary checkup tomorrow."` -> Review extracted card -> Click **Confirm & Save**.
 5. **Recall Today's Events**: Ask `"What happened to Gauri today?"` -> Assistant retrieves both the health observation and milk entry from SQLite.
-6. **Test Honest Trend Comparison**: Ask `"Has Gauri's milk production changed?"` -> Assistant reports the exact single recorded entry and explains honestly that more historical days are needed to compare a trend.
-7. **Inspect Animal Profile (`/animals/1`)**: View Gauri's health history, milk records, reminders, and unified Activity Timeline.
-8. **Open Reminders Page (`/reminders`)**: View, complete, reschedule, or delete the newly created veterinary checkup reminder.
+6. **Recall Historical Events**: Ask `"What happened to Gauri last week?"` -> Assistant searches the previous seven complete days and returns dated health, milk, and care records from SQLite (or clearly says when none exist).
+7. **Test Honest Trend Comparison**: Ask `"Has Gauri's milk production changed?"` -> Assistant reports the exact single recorded entry and explains honestly that more historical days are needed to compare a trend.
+8. **Inspect Animal Profile (`/animals/1`)**: View Gauri's health history, milk records, reminders, and unified Activity Timeline.
+9. **Open Reminders Page (`/reminders`)**: View, complete, reschedule, or delete the newly created veterinary checkup reminder.
 
 ---
 
@@ -148,3 +149,11 @@ SQLite data is persisted on the host under `./data/pashuvaani.db` via the `/app/
 - **Notification Delivery**: Reminders are tracked in SQLite and highlighted in the UI (`Pending` / `Overdue`), without push/SMS notification delivery.
 - **Single Daily Milk Entry**: Milk records enforce one combined daily record per animal per date (offering an explicit confirmation prompt to update the daily total on duplicate dates) rather than separate morning/evening sessions.
 - **Offline Local NLU Scope**: Without an external LLM API key, intent parsing handles common English, Hinglish, and Hindi phrasing patterns; highly unusual phrasing may trigger a helpful clarification prompt.
+
+
+### Historical Assistant Queries
+
+- "What happened to Gauri last week?" searches the previous seven complete days (yesterday back through seven days ago).
+- "What happened to Gauri in the past 7 days?" searches the trailing seven days including today.
+- The assistant includes dates with retrieved entries and does not substitute today's records when a requested range is empty.
+- Date-range retrieval is based on records saved in this SQLite database; it cannot recover events that were never logged.

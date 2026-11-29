@@ -17,6 +17,7 @@ export interface ParsedUtterance {
     | "log_milk"
     | "create_reminder"
     | "query_today"
+    | "query_history"
     | "query_health"
     | "query_milk_trend"
     | "query_reminders"
@@ -25,6 +26,8 @@ export interface ParsedUtterance {
     | "help";
   matchedAnimal: Animal | null;
   date: string;
+  historyStartDate?: string;
+  historyEndDate?: string;
   quantityLitres: number | null;
   healthCategory: HealthCategory;
   reminderCategory: ReminderCategory;
@@ -674,6 +677,32 @@ export function parseUtterance(
     isQuestion ||
     /\b(summary|history|status|report|overview)\b/i.test(lower)
   ) {
+    // "Last week" means the previous seven complete days; "past 7 days"
+    // includes today. Keep the range explicit so retrieval never silently
+    // falls back to today's records.
+    const previousWeek = /\b(last week|previous week|past week|pichhle hafte|pichhle saptah)\b|पिछले हफ्ते|पिछले सप्ताह|ગયા અઠવાડિયે|ਪਿਛਲੇ ਹਫ਼ਤੇ|கடந்த வாரம்|గత వారం|ಕಳೆದ ವಾರ|গত সপ্তাহ/i.test(normalized);
+    const pastSevenDays = /\b(past 7 days|last 7 days|past seven days|last seven days)\b/i.test(normalized);
+    if (previousWeek || pastSevenDays) {
+      const today = getTodayISO();
+      const historyEndDate = previousWeek ? addDaysISO(today, -1) : today;
+      const historyStartDate = previousWeek ? addDaysISO(today, -7) : addDaysISO(today, -6);
+      return {
+        raw: chosenRaw,
+        normalized,
+        language,
+        intent: "query_history",
+        matchedAnimal,
+        date: historyEndDate,
+        historyStartDate,
+        historyEndDate,
+        quantityLitres: null,
+        healthCategory: "General Observation",
+        reminderCategory: "General Care",
+        extractedTitle: normalized,
+        isSerious: false,
+      };
+    }
+
     if (
       /(milk|doodh|dudh|production|yield|दूध|દૂધ|ਦੁੱਧ|பால்|పాలు|ಹಾಲು|দুধ)/i.test(
         normalized

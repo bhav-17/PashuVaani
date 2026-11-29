@@ -28,5 +28,8 @@
     "playwright": "^1.65.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

@@ -100,11 +100,15 @@ export async function interpretAssistantMessage(params: {
         normalized: llmParsed.cleanedTranscript,
         language: llmParsed.language,
         intent:
-          llmParsed.intent === "clarify" && localParsed.intent !== "clarify"
-            ? localParsed.intent
-            : llmParsed.intent,
+          localParsed.intent === "query_history"
+            ? "query_history"
+            : llmParsed.intent === "clarify" && localParsed.intent !== "clarify"
+              ? localParsed.intent
+              : llmParsed.intent,
         matchedAnimal: llmAnimal ?? localParsed.matchedAnimal,
-        date: llmParsed.date,
+        date: localParsed.intent === "query_history" ? localParsed.date : llmParsed.date,
+        historyStartDate: localParsed.historyStartDate,
+        historyEndDate: localParsed.historyEndDate,
         quantityLitres:
           llmParsed.quantityLitres ?? localParsed.quantityLitres,
         healthCategory: llmParsed.healthCategory,
@@ -132,6 +136,7 @@ export async function interpretAssistantMessage(params: {
     "log_milk",
     "create_reminder",
     "query_today",
+    "query_history",
     "query_milk_trend",
     "query_health",
     "query_animal_summary",
@@ -305,20 +310,24 @@ export async function interpretAssistantMessage(params: {
     };
   }
 
-  // 4. QUERY TODAY / SPECIFIC DATE EVENTS
-  if (parsed.intent === "query_today" && animal) {
-    const targetDate = parsed.date;
-    const health = listHealthRecords({ animalId: animal.id }).filter(
-      (h) => h.recordDate === targetDate
+  // 4. QUERY TODAY / SPECIFIC DATE / HISTORICAL RANGE EVENTS
+  if ((parsed.intent === "query_today" || parsed.intent === "query_history") && animal) {
+    const isHistoryQuery = parsed.intent === "query_history";
+    const rangeStart = parsed.historyStartDate ?? parsed.date;
+    const rangeEnd = parsed.historyEndDate ?? parsed.date;
+    const inRange = (date: string) => date >= rangeStart && date <= rangeEnd;
+
+    const health = listHealthRecords({ animalId: animal.id }).filter((h) =>
+      inRange(h.recordDate)
     );
-    const milk = listMilkRecords({ animalId: animal.id }).filter(
-      (m) => m.recordDate === targetDate
+    const milk = listMilkRecords({ animalId: animal.id }).filter((m) =>
+      inRange(m.recordDate)
     );
     const reminders = listReminders({ animalId: animal.id }).filter(
       (r) =>
-        r.dueDate === targetDate ||
-        r.createdAt.slice(0, 10) === targetDate ||
-        (r.completedAt && r.completedAt.slice(0, 10) === targetDate)
+        inRange(r.dueDate) ||
+        inRange(r.createdAt.slice(0, 10)) ||
+        Boolean(r.completedAt && inRange(r.completedAt.slice(0, 10)))
     );
 
     const facts: AssistantFact[] = [
@@ -352,45 +361,45 @@ export async function interpretAssistantMessage(params: {
 
     if (health.length) {
       partsEn.push(
-        `Health: ${health.map((h) => `${h.category} — "${h.description}"`).join("; ")}`
+        `Health: ${health.map((h) => `${formatShortDate(h.recordDate)} — ${h.category}: "${h.description}"`).join("; ")}`
       );
       partsHi.push(
-        `स्वास्थ्य: ${health.map((h) => `"${h.description}"`).join("; ")}`
+        `स्वास्थ्य: ${health.map((h) => `${formatShortDate(h.recordDate)} को "${h.description}"`).join("; ")}`
       );
     }
     if (milk.length) {
       partsEn.push(
-        `Milk: ${milk.map((m) => `${m.quantityLitres} litres`).join(", ")}`
+        `Milk: ${milk.map((m) => `${formatShortDate(m.recordDate)} — ${m.quantityLitres} litres`).join(", ")}`
       );
       partsHi.push(
-        `दूध: ${milk.map((m) => `${m.quantityLitres} लीटर`).join(", ")}`
+        `दूध: ${milk.map((m) => `${formatShortDate(m.recordDate)} को ${m.quantityLitres} लीटर`).join(", ")}`
       );
     }
     if (reminders.length) {
       partsEn.push(
-        `Care tasks: ${reminders.map((r) => `${r.title} (${r.status})`).join("; ")}`
+        `Care tasks: ${reminders.map((r) => `${formatShortDate(r.dueDate)} — ${r.title} (${r.status})`).join("; ")}`
       );
-      partsHi.push(`देखभाल कार्य: ${reminders.map((r) => r.title).join("; ")}`);
+      partsHi.push(
+        `देखभाल कार्य: ${reminders.map((r) => `${formatShortDate(r.dueDate)} को ${r.title} (${r.status})`).join("; ")}`
+      );
     }
 
     const hasSerious = health.some((h) => h.isSerious);
     const safetyNotice = hasSerious ? getVetSafetyNotice(lang) : null;
-
-    const dateLabel =
-      targetDate === today
-        ? lang === "hi"
-          ? "आज"
-          : "today"
-        : formatLongDate(targetDate);
+    const dateLabel = isHistoryQuery
+      ? `${formatLongDate(rangeStart)} – ${formatLongDate(rangeEnd)}`
+      : rangeEnd === today
+        ? lang === "hi" ? "आज" : "today"
+        : formatLongDate(rangeEnd);
 
     const draftReply =
       partsEn.length === 0
         ? lang === "hi"
-          ? `${dateLabel} के लिए ${animal.name} (${animal.tagNumber}) का कोई स्वास्थ्य, दूध या रिमाइंडर रिकॉर्ड अभी दर्ज नहीं है।`
-          : `There are no health, milk, or care records logged for ${animal.name} (${animal.tagNumber}) on ${dateLabel} yet.`
+          ? `${animal.name} (${animal.tagNumber}) के लिए ${dateLabel} के दौरान कोई स्वास्थ्य, दूध या देखभाल रिकॉर्ड दर्ज नहीं है।`
+          : `I couldn't find any health, milk, or care records for ${animal.name} (${animal.tagNumber}) between ${dateLabel}. No events are recorded for that period.`
         : lang === "hi"
-          ? `${dateLabel} को ${animal.name} (${animal.tagNumber}) के लिए दर्ज जानकारी: ${partsHi.join("। ")}।`
-          : `Here is what is recorded for ${animal.name} (${animal.tagNumber}) for ${dateLabel}: ${partsEn.join(". ")}.`;
+          ? `${dateLabel} के दौरान ${animal.name} (${animal.tagNumber}) के रिकॉर्ड: ${partsHi.join("। ")}।`
+          : `Here is what the farm records show for ${animal.name} (${animal.tagNumber}) between ${dateLabel}: ${partsEn.join(". ")}.`;
 
     const enhanced = await enhanceGroundedReply({
       userMessage: parsed.normalized,
@@ -404,7 +413,7 @@ export async function interpretAssistantMessage(params: {
       reply: enhanced.reply,
       language: lang,
       cleanedTranscript,
-      intent: "query_today",
+      intent: parsed.intent,
       matchedAnimal: animal,
       facts,
       pendingAction: null,

@@ -272,6 +272,7 @@ export interface AssistantResponse {
     | "log_milk"
     | "create_reminder"
     | "query_today"
+    | "query_history"
     | "query_health"
     | "query_milk_trend"
     | "query_reminders"
