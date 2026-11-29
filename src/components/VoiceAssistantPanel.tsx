@@ -951,7 +951,7 @@ export function VoiceAssistantPanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* English and Hindi language selector */}
+            {/* Available voice languages */}
             <label
               className={`inline-flex h-8 items-center gap-2 rounded-lg px-2.5 border text-xs font-medium transition-colors duration-150 ${
                 isImmersive
@@ -1064,9 +1064,7 @@ export function VoiceAssistantPanel({
                     : "text-[var(--ink-primary)]"
                 }`}
               >
-                {language === "hi"
-                  ? "आपकी आवाज़ समझ रहे हैं"
-                  : "Transcribing speech"}
+                {language === "gu" ? "તમારો અવાજ સમજી રહ્યા છીએ" : language === "hi" ? "आपकी आवाज़ समझ रहे हैं" : "Transcribing speech"}
               </p>
             ) : submitting ? (
               <p
@@ -1076,9 +1074,7 @@ export function VoiceAssistantPanel({
                     : "text-[var(--ink-primary)]"
                 }`}
               >
-                {language === "hi"
-                  ? "फार्म रिकॉर्ड देख रहे हैं"
-                  : "Checking farm records"}
+                {language === "gu" ? "ફાર્મના રેકોર્ડ તપાસી રહ્યા છીએ" : language === "hi" ? "फार्म रिकॉर्ड देख रहे हैं" : "Checking farm records"}
               </p>
             ) : (
               <>
