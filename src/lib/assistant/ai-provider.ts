@@ -17,6 +17,11 @@ const COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes cooldown after auth/quota/networ
 let openAiBlockedUntil = 0;
 let openAiVerifiedHealthy: boolean | null = null;
 
+/** True when an OpenAI key is configured and the provider circuit breaker is open. */
+export function isOpenAiUsable(): boolean {
+  return Boolean(process.env.OPENAI_API_KEY?.trim()) && Date.now() >= openAiBlockedUntil;
+}
+
 export function markOpenAiUnavailable(cooldownMs = COOLDOWN_MS) {
   openAiBlockedUntil = Date.now() + cooldownMs;
   openAiVerifiedHealthy = false;
