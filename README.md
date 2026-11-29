@@ -16,9 +16,11 @@ PashuVaani is intentionally focused on one end-to-end task: **recording and reca
 4. **Recall from memory:** ask how much milk an animal gave yesterday or last week; answers are grounded in saved records.
 5. **Simple supporting screens:** basic animal profiles and a read-only milk record history.
 
-The prototype's primary language options are **Hindi and English**. The NLU contains additional phrase patterns, but those are not presented as fully supported localized experiences.
+The voice assistant supports **automatic Hindi, Gujarati, and Indian English detection**, plus a manual language override. Native Hindi/Gujarati scripts and common romanized Hindi/Gujarati phrases are detected after transcription. Replies use the detected language for both on-screen text and speech.
 
-Optional GPT/Gemini phrasing and LLM intent repair are **disabled by default**. They can only be enabled explicitly with `PASHUVAANI_ENABLE_GPT_ASSIST=true` and valid provider credentials. The core demo never depends on them.
+When cloud credentials are configured, the voice pipeline prefers Google Cloud Speech-to-Text for Indian-language recognition, then Gemini audio, then OpenAI transcription. Speech output prefers Google's native Hindi/Gujarati voices, then OpenAI TTS. Browser speech recognition and browser speech synthesis remain the no-key fallback. For reliable automatic language detection, configure at least one cloud transcription provider.
+
+Optional GPT/Gemini structured intent repair and grounded reply enhancement remain **disabled by default**. Enable them explicitly with `PASHUVAANI_ENABLE_GPT_ASSIST=true` and valid provider credentials. The core demo still works without them.
 
 Health notes and reminders remain in the underlying data/API layer for future expansion and safety continuity, but they are not part of the main prototype navigation or demo flow.
 
@@ -81,11 +83,15 @@ cp .env.example .env.local
 
 Supported environment variables:
 - `PASHUVAANI_DB_PATH` — Optional SQLite path override (defaults to `./data/pashuvaani.db`)
-- `PASHUVAANI_ENABLE_GPT_ASSIST=true` — Explicit opt-in switch for optional LLM assistance (disabled by default)
-- `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` — Optional OpenAI-compatible chat endpoint
-- `GEMINI_API_KEY`, `GEMINI_MODEL` — Optional Google Gemini endpoint
+- `GOOGLE_CLOUD_SPEECH_API_KEY` — Google Cloud Speech-to-Text (also used as the TTS credential if the TTS key is omitted and the key has that API enabled)
+- `GOOGLE_CLOUD_TTS_API_KEY` — Optional separate Google Cloud Text-to-Speech key
+- `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_TRANSCRIBE_MODEL` — OpenAI transcription fallback
+- `OPENAI_TTS_MODEL`, `OPENAI_TTS_VOICE` — OpenAI speech output fallback
+- `PASHUVAANI_ENABLE_GPT_ASSIST=true` — Explicit opt-in switch for optional LLM intent repair and reply enhancement
+- `OPENAI_MODEL` — OpenAI chat model used for optional LLM assistance
+- `GEMINI_API_KEY`, `GEMINI_MODEL` — Gemini audio transcription and optional LLM assistance
 
-The core prototype always runs in **Local NLU** mode by default, even if provider keys happen to be present. It never requires paid AI services for milk recording or history retrieval. This removes the need for paid AI services; it does not guarantee offline microphone transcription because browser speech recognition may use network services.
+The core record workflow remains available without paid AI services. Cloud speech providers are used automatically when their keys are configured; otherwise the browser fallback is used. LLM-based intent repair/reply enhancement is a separate explicit opt-in. Browser speech recognition may use network services and does not guarantee offline transcription.
 
 ---
 
@@ -129,7 +135,7 @@ SQLite data is persisted in the named Docker volume `pashuvaani_data` mounted at
 - **Browser Speech Recognition**: Live microphone dictation relies on the browser Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`), which works best in Chrome, Edge, and Android Chrome. Unsupported browsers (such as some desktop Firefox setups) automatically fall back to text input.
 - **Notification Delivery**: Reminders are tracked in SQLite and highlighted in the UI (`Pending` / `Overdue`), without push/SMS notification delivery.
 - **Single Daily Milk Entry**: Milk records enforce one combined daily record per animal per date (offering an explicit confirmation prompt to update the daily total on duplicate dates) rather than separate morning/evening sessions.
-- **Offline Local NLU Scope**: Without an external LLM API key, intent parsing handles common English, Hinglish, and Hindi phrasing patterns; highly unusual phrasing may trigger a helpful clarification prompt.
+- **Automatic language detection**: Cloud transcription is recommended for hands-free Hindi/Gujarati auto-detection. Without cloud transcription credentials, browser recognition uses the selected locale (Hindi is the default locale in Auto mode); manually select Gujarati for the browser-only fallback.
 
 
 ### Historical Assistant Queries
