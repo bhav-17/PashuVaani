@@ -137,9 +137,11 @@ export async function interpretAssistantMessage(params: {
   if ((parsed.intent as string) === "log_health" || (parsed.intent as string) === "create_reminder") {
     return {
       reply:
-        lang === "hi"
-          ? "इस प्रोटोटाइप में मैं दूध की मात्रा दर्ज कर सकता हूँ और पुराने दूध के रिकॉर्ड बता सकता हूँ। जैसे कहें: गौरी ने आज 8 लीटर दूध दिया।"
-          : "For this prototype, I can record milk yields and recall past milk records. Try saying: Gauri gave 8 litres of milk today.",
+        lang === "gu"
+          ? "આ પ્રોટોટાઇપમાં હું દૂધની માત્રા નોંધાવી શકું છું અને જૂના દૂધના રેકોર્ડ જણાવી શકું છું. ઉદાહરણ: ગૌરીએ આજે 8 લિટર દૂધ આપ્યું."
+          : lang === "hi"
+            ? "इस प्रोटोटाइप में मैं दूध की मात्रा दर्ज कर सकता हूँ और पुराने दूध के रिकॉर्ड बता सकता हूँ। जैसे कहें: गौरी ने आज 8 लीटर दूध दिया।"
+            : "For this prototype, I can record milk yields and recall past milk records. Try saying: Gauri gave 8 litres of milk today.",
       language: lang,
       cleanedTranscript,
       intent: "help",
@@ -165,13 +167,17 @@ export async function interpretAssistantMessage(params: {
   if (needsAnimal && !animal) {
     const names = animals.map((a) => `${a.name} (${a.tagNumber})`).join(", ");
     const reply =
-      lang === "hi"
+      lang === "gu"
         ? animals.length
-          ? `कृपया बताएं कि आप किस पशु की बात कर रहे हैं? पंजीकृत पशु: ${names}।`
-          : "अभी कोई पशु पंजीकृत नहीं है। कृपया पहले पशु को जोड़ें।"
-        : animals.length
-          ? `Which animal are you referring to? Registered animals on your farm: ${names}.`
-          : "There are no animals registered yet. Please register an animal first.";
+          ? `તમે કયા પશુ વિશે વાત કરી રહ્યા છો? તમારા ફાર્મમાં નોંધાયેલા પશુઓ: ${names}.`
+          : "હજુ કોઈ પશુ નોંધાયેલું નથી. કૃપા કરીને પહેલાં એક પશુ ઉમેરો."
+        : lang === "hi"
+          ? animals.length
+            ? `कृपया बताएं कि आप किस पशु की बात कर रहे हैं? पंजीकृत पशु: ${names}।`
+            : "अभी कोई पशु पंजीकृत नहीं है। कृपया पहले पशु को जोड़ें।"
+          : animals.length
+            ? `Which animal are you referring to? Registered animals on your farm: ${names}.`
+            : "There are no animals registered yet. Please register an animal first.";
     return {
       reply,
       language: lang,
@@ -259,12 +265,16 @@ export async function interpretAssistantMessage(params: {
     };
 
     const draftReply = existingMilk
-      ? lang === "hi"
-        ? `${animal.name} के लिए ${formatShortDate(parsed.date)} को पहले से ${existingMilk.quantityLitres} लीटर दूध दर्ज है। क्या आप इसे ${parsed.quantityLitres} लीटर से बदलना चाहते हैं?`
-        : `${animal.name} already has ${existingMilk.quantityLitres} L recorded for ${formatShortDate(parsed.date)}. Confirm below if you want to update that daily total to ${parsed.quantityLitres} L.`
-      : lang === "hi"
-        ? `${animal.name} (${animal.tagNumber}) के लिए ${formatShortDate(parsed.date)} को ${parsed.quantityLitres} लीटर दूध तैयार है। सहेजने के लिए कृपया पुष्टि करें।`
-        : `Ready to record ${parsed.quantityLitres} litres of milk for ${animal.name} (${animal.tagNumber}) on ${formatShortDate(parsed.date)}. Please confirm below to save.`;
+      ? lang === "gu"
+        ? `${formatShortDate(parsed.date)}ના રોજ ${animal.name} માટે ${existingMilk.quantityLitres} લિટર દૂધ પહેલેથી નોંધાયેલું છે. શું તમે તેને બદલીને ${parsed.quantityLitres} લિટર કરવા માંગો છો?`
+        : lang === "hi"
+          ? `${animal.name} के लिए ${formatShortDate(parsed.date)} को पहले से ${existingMilk.quantityLitres} लीटर दूध दर्ज है। क्या आप इसे ${parsed.quantityLitres} लीटर से बदलना चाहते हैं?`
+          : `${animal.name} already has ${existingMilk.quantityLitres} L recorded for ${formatShortDate(parsed.date)}. Confirm below if you want to update that daily total to ${parsed.quantityLitres} L.`
+      : lang === "gu"
+        ? `${animal.name} (${animal.tagNumber}) માટે ${formatShortDate(parsed.date)}ના રોજ ${parsed.quantityLitres} લિટર દૂધ નોંધવા તૈયાર છે. સાચવવા માટે નીચે પુષ્ટિ કરો.`
+        : lang === "hi"
+          ? `${animal.name} (${animal.tagNumber}) के लिए ${formatShortDate(parsed.date)} को ${parsed.quantityLitres} लीटर दूध तैयार है। सहेजने के लिए कृपया पुष्टि करें।`
+          : `Ready to record ${parsed.quantityLitres} litres of milk for ${animal.name} (${animal.tagNumber}) on ${formatShortDate(parsed.date)}. Please confirm below to save.`;
 
     const enhanced = await enhanceGroundedReply({
       userMessage: parsed.normalized,
@@ -378,6 +388,7 @@ export async function interpretAssistantMessage(params: {
 
     const partsEn: string[] = [];
     const partsHi: string[] = [];
+    const partsGu: string[] = [];
 
     if (health.length) {
       partsEn.push(
@@ -385,6 +396,9 @@ export async function interpretAssistantMessage(params: {
       );
       partsHi.push(
         `स्वास्थ्य: ${health.map((h) => `${formatShortDate(h.recordDate)} को "${h.description}"`).join("; ")}`
+      );
+      partsGu.push(
+        `આરોગ્ય: ${health.map((h) => `${formatShortDate(h.recordDate)}ના રોજ "${h.description}"`).join("; ")}`
       );
     }
     if (milk.length) {
@@ -394,6 +408,9 @@ export async function interpretAssistantMessage(params: {
       partsHi.push(
         `दूध: ${milk.map((m) => `${formatShortDate(m.recordDate)} को ${m.quantityLitres} लीटर`).join(", ")}`
       );
+      partsGu.push(
+        `દૂધ: ${milk.map((m) => `${formatShortDate(m.recordDate)}ના રોજ ${m.quantityLitres} લિટર`).join(", ")}`
+      );
     }
     if (reminders.length) {
       partsEn.push(
@@ -402,6 +419,9 @@ export async function interpretAssistantMessage(params: {
       partsHi.push(
         `देखभाल कार्य: ${reminders.map((r) => `${formatShortDate(r.dueDate)} को ${r.title} (${r.status})`).join("; ")}`
       );
+      partsGu.push(
+        `સંભાળના કામ: ${reminders.map((r) => `${formatShortDate(r.dueDate)}ના રોજ ${r.title} (${r.status})`).join("; ")}`
+      );
     }
 
     const hasSerious = health.some((h) => h.isSerious);
@@ -409,17 +429,21 @@ export async function interpretAssistantMessage(params: {
     const dateLabel = isHistoryQuery
       ? `${formatLongDate(rangeStart)} – ${formatLongDate(rangeEnd)}`
       : rangeEnd === today
-        ? lang === "hi" ? "आज" : "today"
+        ? lang === "gu" ? "આજે" : lang === "hi" ? "आज" : "today"
         : formatLongDate(rangeEnd);
 
     const draftReply =
       partsEn.length === 0
-        ? lang === "hi"
-          ? `${animal.name} (${animal.tagNumber}) के लिए ${dateLabel} के दौरान कोई स्वास्थ्य, दूध या देखभाल रिकॉर्ड दर्ज नहीं है।`
-          : `I couldn't find any health, milk, or care records for ${animal.name} (${animal.tagNumber}) between ${dateLabel}. No events are recorded for that period.`
-        : lang === "hi"
-          ? `${dateLabel} के दौरान ${animal.name} (${animal.tagNumber}) के रिकॉर्ड: ${partsHi.join("। ")}।`
-          : `Here is what the farm records show for ${animal.name} (${animal.tagNumber}) between ${dateLabel}: ${partsEn.join(". ")}.`;
+        ? lang === "gu"
+          ? `${animal.name} (${animal.tagNumber}) માટે ${dateLabel} દરમિયાન આરોગ્ય, દૂધ અથવા સંભાળનો કોઈ રેકોર્ડ મળ્યો નથી.`
+          : lang === "hi"
+            ? `${animal.name} (${animal.tagNumber}) के लिए ${dateLabel} के दौरान कोई स्वास्थ्य, दूध या देखभाल रिकॉर्ड दर्ज नहीं है।`
+            : `I couldn't find any health, milk, or care records for ${animal.name} (${animal.tagNumber}) between ${dateLabel}. No events are recorded for that period.`
+        : lang === "gu"
+          ? `${dateLabel} દરમિયાન ${animal.name} (${animal.tagNumber})ના ફાર્મ રેકોર્ડ: ${partsGu.join("। ")}.`
+          : lang === "hi"
+            ? `${dateLabel} के दौरान ${animal.name} (${animal.tagNumber}) के रिकॉर्ड: ${partsHi.join("। ")}।`
+            : `Here is what the farm records show for ${animal.name} (${animal.tagNumber}) between ${dateLabel}: ${partsEn.join(". ")}.`;
 
     const enhanced = await enhanceGroundedReply({
       userMessage: parsed.normalized,
@@ -462,15 +486,19 @@ export async function interpretAssistantMessage(params: {
     let draftReply = "";
     if (milk.length === 0) {
       draftReply =
-        lang === "hi"
-          ? `${animal.name} (${animal.tagNumber}) के लिए अभी तक कोई दूध उत्पादन रिकॉर्ड दर्ज नहीं है। बदलाव देखने के लिए कृपया रोज़ाना दूध दर्ज करना शुरू करें।`
-          : `There are no milk production records for ${animal.name} (${animal.tagNumber}) yet. Log daily milk entries to start tracking her trend.`;
+        lang === "gu"
+          ? `${animal.name} (${animal.tagNumber}) માટે હજી સુધી દૂધનો કોઈ રેકોર્ડ નથી. દૂધના ફેરફાર જોવા માટે દરરોજની નોંધ શરૂ કરો.`
+          : lang === "hi"
+            ? `${animal.name} (${animal.tagNumber}) के लिए अभी तक कोई दूध उत्पादन रिकॉर्ड दर्ज नहीं है। बदलाव देखने के लिए कृपया रोज़ाना दूध दर्ज करना शुरू करें।`
+            : `There are no milk production records for ${animal.name} (${animal.tagNumber}) yet. Log daily milk entries to start tracking her trend.`;
     } else if (milk.length === 1) {
       const only = milk[0];
       draftReply =
-        lang === "hi"
-          ? `${animal.name} के लिए अभी केवल एक दिन का दूध रिकॉर्ड उपलब्ध है: ${formatShortDate(only.recordDate)} को ${only.quantityLitres} लीटर। दूध में बदलाव की तुलना करने के लिए कम से कम एक और दिन का रिकॉर्ड आवश्यक है।`
-          : `Only one milk entry is recorded for ${animal.name} so far: ${only.quantityLitres} litres on ${formatShortDate(only.recordDate)}. At least two recorded days are needed before I can honestly compare whether production has changed.`;
+        lang === "gu"
+          ? `${animal.name} માટે અત્યાર સુધી માત્ર એક દિવસની નોંધ છે: ${formatShortDate(only.recordDate)}ના રોજ ${only.quantityLitres} લિટર. દૂધમાં ફેરફારની સરખામણી કરવા ઓછામાં ઓછા બે દિવસની નોંધ જરૂરી છે.`
+          : lang === "hi"
+            ? `${animal.name} के लिए अभी केवल एक दिन का दूध रिकॉर्ड उपलब्ध है: ${formatShortDate(only.recordDate)} को ${only.quantityLitres} लीटर। दूध में बदलाव की तुलना करने के लिए कम से कम एक और दिन का रिकॉर्ड आवश्यक है।`
+            : `Only one milk entry is recorded for ${animal.name} so far: ${only.quantityLitres} litres on ${formatShortDate(only.recordDate)}. At least two recorded days are needed before I can honestly compare whether production has changed.`;
     } else {
       const latest = milk[0];
       const previous = milk[1];
@@ -490,15 +518,17 @@ export async function interpretAssistantMessage(params: {
             : "unchanged";
       const directionHi =
         delta > 0
-          ? `${delta} लीटर अधिक`
+          ? `${delta} લીટર વધુ`
           : delta < 0
-            ? `${Math.abs(delta)} लीटर कम`
-            : "समान";
+            ? `${Math.abs(delta)} લીટર ઓછું`
+            : "સમાન";
 
       draftReply =
-        lang === "hi"
-          ? `${animal.name} का ताज़ा दूध रिकॉर्ड ${formatShortDate(latest.recordDate)} को ${latest.quantityLitres} लीटर है, जो पिछले रिकॉर्ड (${formatShortDate(previous.recordDate)}: ${previous.quantityLitres} लीटर) की तुलना में ${directionHi} है। कुल ${milk.length} दर्ज दिनों का औसत ${avg} लीटर है।`
-          : `${animal.name}'s latest milk yield is ${latest.quantityLitres} L on ${formatShortDate(latest.recordDate)}, which is ${directionEn} compared to her previous entry of ${previous.quantityLitres} L on ${formatShortDate(previous.recordDate)}. Across ${milk.length} recorded days, her average is ${avg} L/day.`;
+        lang === "gu"
+          ? `${animal.name}નું તાજેતરનું દૂધ ઉત્પાદન ${formatShortDate(latest.recordDate)}ના રોજ ${latest.quantityLitres} લિટર છે. અગાઉની નોંધ (${formatShortDate(previous.recordDate)}: ${previous.quantityLitres} લિટર)ની સરખામણીએ તે ${directionHi} છે. ${milk.length} નોંધાયેલા દિવસોની સરેરાશ ${avg} લિટર પ્રતિ દિવસ છે.`
+          : lang === "hi"
+            ? `${animal.name} का ताज़ा दूध रिकॉर्ड ${formatShortDate(latest.recordDate)} को ${latest.quantityLitres} लीटर है, जो पिछले रिकॉर्ड (${formatShortDate(previous.recordDate)}: ${previous.quantityLitres} लीटर) की तुलना में ${directionHi} है। कुल ${milk.length} दर्ज दिनों का औसत ${avg} लीटर है।`
+            : `${animal.name}'s latest milk yield is ${latest.quantityLitres} L on ${formatShortDate(latest.recordDate)}, which is ${directionEn} compared to her previous entry of ${previous.quantityLitres} L on ${formatShortDate(previous.recordDate)}. Across ${milk.length} recorded days, her average is ${avg} L/day.`;
     }
 
     const enhanced = await enhanceGroundedReply({
