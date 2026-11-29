@@ -74,6 +74,7 @@ async function transcribeWithGoogleCloudStt(params: {
   audioBuffer: Buffer;
   mimeType: string;
   language: LanguageCode;
+  autoDetectLanguage: boolean;
   phrases: string[];
 }): Promise<{ ok: true; text: string; model: string } | { ok: false; status: number }> {
   const apiKey = process.env.GOOGLE_CLOUD_SPEECH_API_KEY?.trim();
@@ -81,10 +82,16 @@ async function transcribeWithGoogleCloudStt(params: {
     return { ok: false, status: 503 };
   }
 
-  const primaryLocale = LANGUAGES[params.language].speechLocale;
-  const altLocales = Array.from(
-    new Set(["en-IN", "hi-IN"].filter((l) => l !== primaryLocale))
-  );
+  // Google STT supports a primary locale plus alternate locales. In auto mode,
+  // prioritize the two target farmer languages and Indian English.
+  const primaryLocale = params.autoDetectLanguage
+    ? "hi-IN"
+    : LANGUAGES[params.language].speechLocale;
+  const altLocales = params.autoDetectLanguage
+    ? ["gu-IN", "en-IN"]
+    : Array.from(
+        new Set(["en-IN", "hi-IN", "gu-IN"].filter((locale) => locale !== primaryLocale))
+      );
 
   const encoding = params.mimeType.includes("ogg")
     ? "OGG_OPUS"
@@ -154,6 +161,7 @@ async function transcribeWithGeminiAudio(params: {
   audioBuffer: Buffer;
   mimeType: string;
   language: LanguageCode;
+  autoDetectLanguage: boolean;
   glossaryPrompt: string;
 }): Promise<{ ok: true; text: string; model: string } | { ok: false; status: number }> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -167,7 +175,9 @@ async function transcribeWithGeminiAudio(params: {
 
   const instruction = [
     "Transcribe the spoken farmer audio accurately into text.",
-    `Preferred language context: ${langName} (also preserve mixed Hinglish or Indian English naturally).`,
+    params.autoDetectLanguage
+      ? "Detect the language actually spoken (Hindi, Gujarati, or Indian English). Do not translate it; preserve the original language and natural code-switching."
+      : `Preferred language context: ${langName} (also preserve mixed Hinglish or Indian English naturally).`,
     params.glossaryPrompt,
     "Rules:",
     "- Output ONLY the exact spoken transcript, with zero commentary, quotes, or markdown.",
@@ -233,6 +243,7 @@ async function transcribeWithGeminiAudio(params: {
 async function transcribeWithOpenAi(params: {
   audio: File;
   language?: LanguageCode;
+  autoDetectLanguage: boolean;
   prompt: string;
 }): Promise<{ ok: true; text: string; model: string } | { ok: false; status: number }> {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
@@ -249,7 +260,8 @@ async function transcribeWithOpenAi(params: {
     form.append("file", params.audio, params.audio.name || "voice.webm");
     form.append("model", m);
     form.append("prompt", params.prompt);
-    if (params.language && params.language !== "en") {
+    // Omitting language lets OpenAI detect the spoken language from the audio.
+    if (!params.autoDetectLanguage && params.language && params.language !== "en") {
       form.append("language", params.language);
     }
 
@@ -301,7 +313,9 @@ export async function POST(request: Request) {
   try {
     const formData = await request.formData();
     const audio = formData.get("audio");
-    const language = normalizeLanguageCode(formData.get("language"));
+    const rawLanguage = formData.get("language");
+    const autoDetectLanguage = rawLanguage === "auto";
+    const language = normalizeLanguageCode(rawLanguage);
     const focusRaw = formData.get("focusAnimalId");
     const focusAnimalId =
       typeof focusRaw === "string" && /^\d+$/.test(focusRaw)
@@ -322,6 +336,7 @@ export async function POST(request: Request) {
         audioBuffer,
         mimeType,
         language,
+        autoDetectLanguage,
         phrases,
       });
       if (gStt.ok && gStt.text) {
@@ -334,6 +349,7 @@ export async function POST(request: Request) {
         audioBuffer,
         mimeType,
         language,
+        autoDetectLanguage,
         glossaryPrompt: prompt,
       });
       if (gAudio.ok && gAudio.text) {
@@ -345,6 +361,7 @@ export async function POST(request: Request) {
       const oai = await transcribeWithOpenAi({
         audio,
         language,
+        autoDetectLanguage,
         prompt,
       });
       if (oai.ok && oai.text) {
