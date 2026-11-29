@@ -20,7 +20,7 @@ The voice assistant supports **automatic Hindi, Gujarati, and Indian English det
 
 When cloud credentials are configured, the voice pipeline prefers Google Cloud Speech-to-Text for Indian-language recognition, then Gemini audio, then OpenAI transcription. Speech output prefers Google's native Hindi/Gujarati voices, then OpenAI TTS. Browser speech recognition and browser speech synthesis remain the no-key fallback. For reliable automatic language detection, configure at least one cloud transcription provider.
 
-Optional GPT/Gemini structured intent repair and grounded reply enhancement remain **disabled by default**. Enable them explicitly with `PASHUVAANI_ENABLE_GPT_ASSIST=true` and valid provider credentials. The core demo still works without them.
+When OpenAI or Gemini credentials are supplied, structured intent repair and grounded reply enhancement are enabled automatically. Set `PASHUVAANI_ENABLE_GPT_ASSIST=false` to disable LLM calls and use local NLU only. The core demo still works without credentials.
 
 Health notes and reminders remain in the underlying data/API layer for future expansion and safety continuity, but they are not part of the main prototype navigation or demo flow.
 
@@ -87,11 +87,11 @@ Supported environment variables:
 - `GOOGLE_CLOUD_TTS_API_KEY` — Optional separate Google Cloud Text-to-Speech key
 - `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_TRANSCRIBE_MODEL` — OpenAI transcription fallback
 - `OPENAI_TTS_MODEL`, `OPENAI_TTS_VOICE` — OpenAI speech output fallback
-- `PASHUVAANI_ENABLE_GPT_ASSIST=true` — Explicit opt-in switch for optional LLM intent repair and reply enhancement
+- `PASHUVAANI_ENABLE_GPT_ASSIST=false` — Disable LLM intent repair and reply enhancement (enabled automatically when an OpenAI/Gemini key is configured)
 - `OPENAI_MODEL` — OpenAI chat model used for optional LLM assistance
 - `GEMINI_API_KEY`, `GEMINI_MODEL` — Gemini audio transcription and optional LLM assistance
 
-The core record workflow remains available without paid AI services. Cloud speech providers are used automatically when their keys are configured; otherwise the browser fallback is used. LLM-based intent repair/reply enhancement is a separate explicit opt-in. Browser speech recognition may use network services and does not guarantee offline transcription.
+The core record workflow remains available without paid AI services. Cloud speech providers are used automatically when their keys are configured; otherwise the browser fallback is used. LLM-based intent repair/reply enhancement activates when OpenAI/Gemini credentials are present; set `PASHUVAANI_ENABLE_GPT_ASSIST=false` to avoid those API calls. Browser speech recognition may use network services and does not guarantee offline transcription.
 
 ---
 
