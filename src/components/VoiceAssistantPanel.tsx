@@ -1031,16 +1031,20 @@ export function VoiceAssistantPanel({
                   }`}
                 >
                   {captureMode === "hd" && hdAvailable
-                    ? language === "hi"
-                      ? "HD ऑडियो रिकॉर्ड हो रहा है · समाप्त होने पर दबाएं"
-                      : "Recording HD audio · Tap mic when finished"
-                    : language === "hi"
-                      ? speechActive
-                        ? "सुन रहे हैं"
-                        : "बोलिए, पशुवाणी सुन रही है"
-                      : speechActive
-                        ? "Capturing speech"
-                        : "Listening — speak naturally"}
+                    ? language === "gu"
+                      ? "HD ઑડિયો રેકોર્ડ થઈ રહ્યો છે · પૂરું થાય ત્યારે માઇક દબાવો"
+                      : language === "hi"
+                        ? "HD ऑडियो रिकॉर्ड हो रहा है · समाप्त होने पर दबाएं"
+                        : "Recording HD audio · Tap mic when finished"
+                    : language === "gu"
+                      ? speechActive ? "સાંભળી રહ્યા છીએ" : "બોલો, પશુવાણી સાંભળી રહી છે"
+                      : language === "hi"
+                        ? speechActive
+                          ? "सुन रहे हैं"
+                          : "बोलिए, पशुवाणी सुन रही है"
+                        : speechActive
+                          ? "Capturing speech"
+                          : "Listening — speak naturally"}
                 </p>
                 <p
                   className={`mt-2 font-serif text-2xl sm:text-4xl leading-snug ${
@@ -1051,9 +1055,11 @@ export function VoiceAssistantPanel({
                 >
                   {interimTranscript
                     ? `“${interimTranscript}”`
-                    : language === "hi"
-                      ? `“${promptAnimalName} ने आज 8 लीटर दूध दिया”`
-                      : `“Today ${promptAnimalName} is not eating properly”`}
+                    : language === "gu"
+                      ? `“${promptAnimalName} એ આજે 8 લિટર દૂધ આપ્યું”`
+                      : language === "hi"
+                        ? `“${promptAnimalName} ने आज 8 लीटर दूध दिया”`
+                        : `“Today ${promptAnimalName} is not eating properly”`}
                 </p>
               </>
             ) : transcribing ? (
@@ -1095,12 +1101,16 @@ export function VoiceAssistantPanel({
                   }`}
                 >
                   {focusAnimal
-                    ? language === "hi"
-                      ? `${focusAnimal.name} के बारे में क्या बताना है?`
-                      : `How is ${focusAnimal.name} doing today?`
-                    : language === "hi"
-                      ? "आज अपने पशुओं के बारे में क्या दर्ज करें?"
-                      : "Tell PashuVaani about your herd"}
+                    ? language === "gu"
+                      ? `${focusAnimal.name} વિશે આજે શું જણાવશો?`
+                      : language === "hi"
+                        ? `${focusAnimal.name} के बारे में क्या बताना है?`
+                        : `How is ${focusAnimal.name} doing today?`
+                    : language === "gu"
+                      ? "આજે તમારા પશુઓ વિશે શું નોંધવું છે?"
+                      : language === "hi"
+                        ? "आज अपने पशुओं के बारे में क्या दर्ज करें?"
+                        : "Tell PashuVaani about your herd"}
                 </h2>
               </>
             )}
@@ -1199,16 +1209,22 @@ export function VoiceAssistantPanel({
               }`}
             >
               {listening
-                ? language === "hi"
-                  ? "बोलकर समाप्त करने के लिए फिर से माइक दबाएं"
-                  : "Tap microphone again when finished"
-                : speechSupported
-                  ? language === "hi"
-                    ? "माइक्रोफ़ोन दबाएं और बोलें"
-                    : "Tap microphone to speak"
+                ? language === "gu"
+                  ? "બોલવાનું પૂરું થાય ત્યારે ફરી માઇક દબાવો"
                   : language === "hi"
-                    ? "इस ब्राउज़र में नीचे टाइप करें"
-                    : "Type below on this browser"}
+                    ? "बोलकर समाप्त करने के लिए फिर से माइक दबाएं"
+                    : "Tap microphone again when finished"
+                : speechSupported
+                  ? language === "gu"
+                    ? "માઇક્રોફોન દબાવો અને બોલો"
+                    : language === "hi"
+                      ? "माइक्रोफ़ोन दबाएं और बोलें"
+                      : "Tap microphone to speak"
+                  : language === "gu"
+                    ? "આ બ્રાઉઝરમાં નીચે લખો"
+                    : language === "hi"
+                      ? "इस ब्राउज़र में नीचे टाइप करें"
+                      : "Type below on this browser"}
             </p>
           </div>
 
