@@ -101,7 +101,7 @@ interface ConversationTurn {
 interface VoiceAssistantPanelProps {
   focusAnimal?: Animal | null;
   variant?: "immersive" | "embedded";
-  initialLanguage?: LanguageCode;
+  initialLanguage?: LanguageCode | "auto";
   onDataMutated?: () => void;
 }
 
@@ -127,7 +127,7 @@ function pickSupportedAudioMime(): string {
 export function VoiceAssistantPanel({
   focusAnimal = null,
   variant = "immersive",
-  initialLanguage = "en",
+  initialLanguage = "auto",
   onDataMutated,
 }: VoiceAssistantPanelProps) {
   const [language, setLanguage] = useState<LanguageCode | "auto">("auto");
@@ -921,7 +921,10 @@ export function VoiceAssistantPanel({
   const latestTurn = turns[0] ?? null;
   const activeAnimal = latestTurn?.response.matchedAnimal ?? focusAnimal ?? null;
   const promptAnimalName = focusAnimal?.name ?? herdOptions[0]?.name ?? "Gauri";
-  const samplePrompts = getSamplePrompts(language, promptAnimalName);
+  const samplePrompts = getSamplePrompts(
+    language === "auto" ? "en" : language,
+    promptAnimalName
+  );
   const isImmersive = variant === "immersive";
 
   return (
@@ -1112,7 +1115,9 @@ export function VoiceAssistantPanel({
                       : "text-[var(--ink-muted)]"
                   }`}
                 >
-                  {`${LANGUAGES[language].nativeLabel} · ${LANGUAGES[language].speechLocale}`}
+                  {language === "auto"
+                    ? "Auto-detect · Hindi / Gujarati / English"
+                    : `${LANGUAGES[language].nativeLabel} · ${LANGUAGES[language].speechLocale}`}
                 </p>
                 <h2
                   className={`mt-2 font-serif text-3xl sm:text-[2.5rem] leading-[1.08] tracking-[-0.02em] ${
