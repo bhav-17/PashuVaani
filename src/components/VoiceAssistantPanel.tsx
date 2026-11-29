@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { getAnimalPhotoUrl } from "@/lib/animal-media";
-import { useAppLanguage } from "@/lib/app-language";
+import { setAppLanguage, useAppLanguage } from "@/lib/app-language";
 import { formatLongDate } from "@/lib/dates";
 import { formatLitres } from "@/lib/format";
 import {
@@ -132,7 +132,8 @@ export function VoiceAssistantPanel({
   onDataMutated,
 }: VoiceAssistantPanelProps) {
   const { language: appLanguage } = useAppLanguage();
-  const [language, setLanguage] = useState<LanguageCode | "auto">(initialLanguage === "auto" ? appLanguage : initialLanguage);
+  const [languageOverride, setLanguageOverride] = useState<LanguageCode | "auto" | null>(null);
+  const language = languageOverride ?? (initialLanguage === "auto" ? appLanguage : initialLanguage);
   const [speechOutput, setSpeechOutput] = useState(true);
   const [speechOverrideUnsupported, setSpeechOverrideUnsupported] =
     useState(false);
@@ -979,7 +980,13 @@ export function VoiceAssistantPanel({
               <select
                 aria-label="Voice assistant language"
                 value={language}
-                onChange={(e) => setLanguage(e.target.value as LanguageCode | "auto")}
+                onChange={(e) => {
+                  const next = e.target.value as LanguageCode | "auto";
+                  setLanguageOverride(next);
+                  if (next !== "auto" && (next === "en" || next === "hi" || next === "gu")) {
+                    setAppLanguage(next);
+                  }
+                }}
                 className={`bg-transparent text-xs font-medium focus:outline-none cursor-pointer pr-1 ${
                   isImmersive
                     ? "text-[var(--stage-ink)]"

@@ -690,9 +690,11 @@ export async function interpretAssistantMessage(params: {
 
   // 9. HELP / CLARIFY
   const reply =
-    lang === "hi"
-      ? `आप मुझसे बोलकर या लिखकर दूध दर्ज करवा सकते हैं ("गौरी ने आज 8 लीटर दूध दिया"), स्वास्थ्य अवलोकन जोड़ सकते हैं ("आज गौरी ठीक से चारा नहीं खा रही है"), रिमाइंडर लगा सकते हैं ("कल गौरी के डॉक्टर चेकअप की याद दिलाना"), या पुराने रिकॉर्ड पूछ सकते हैं।`
-      : `You can speak or type naturally to log milk yields ("Gauri gave 8 litres of milk today"), record health observations ("Today Gauri is not eating properly"), set care reminders ("Remind me to take Gauri for a vet checkup tomorrow"), or ask about past records.`;
+    lang === "gu"
+      ? `તમે બોલીને અથવા લખીને દૂધની નોંધ કરી શકો છો ("ગૌરીએ આજે 8 લિટર દૂધ આપ્યું"), અથવા જૂના દૂધના રેકોર્ડ વિશે પૂછી શકો છો. ઉદાહરણ તરીકે, "ગૌરીએ ગયા અઠવાડિયે કેટલું દૂધ આપ્યું?"`
+      : lang === "hi"
+        ? `आप मुझसे बोलकर या लिखकर दूध दर्ज करवा सकते हैं ("गौरी ने आज 8 लीटर दूध दिया") या पुराने दूध के रिकॉर्ड पूछ सकते हैं। जैसे, "गौरी ने पिछले हफ़्ते कितना दूध दिया?"`
+        : `You can speak or type to record milk ("Gauri gave 8 litres of milk today") or ask about past milk records. For example, "How much milk did Gauri give last week?"` ;
 
   return {
     reply,
