@@ -582,6 +582,15 @@ export function VoiceAssistantPanel({
   };
 
   const startBrowserSpeech = () => {
+    // Web Speech has no reliable auto locale. Never silently force Hindi when
+    // the user asks for auto-detection: that requires the OpenAI audio path.
+    if (language === "auto") {
+      setMicError(
+        "Auto-detect needs OpenAI audio transcription. Configure OPENAI_API_KEY, or select English, Hindi or Gujarati to use browser speech."
+      );
+      return;
+    }
+
     const win = window as unknown as {
       SpeechRecognition?: SpeechRecognitionCtor;
       webkitSpeechRecognition?: SpeechRecognitionCtor;
@@ -604,7 +613,7 @@ export function VoiceAssistantPanel({
     const recognition = new Ctor();
     const isAndroid =
       typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
-    recognition.lang = language === "auto" ? "hi-IN" : LANGUAGES[language].speechLocale;
+    recognition.lang = LANGUAGES[language].speechLocale;
     recognition.interimResults = true;
     // Continuous mode on desktop prevents mid-sentence cutoff during pauses;
     // Android Chrome works more cleanly with single-shot to avoid duplicated segments.
