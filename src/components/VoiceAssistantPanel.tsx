@@ -101,7 +101,7 @@ interface ConversationTurn {
 interface VoiceAssistantPanelProps {
   focusAnimal?: Animal | null;
   variant?: "immersive" | "embedded";
-  initialLanguage?: LanguageCode;
+  initialLanguage?: LanguageCode | "auto";
   onDataMutated?: () => void;
 }
 
@@ -127,10 +127,10 @@ function pickSupportedAudioMime(): string {
 export function VoiceAssistantPanel({
   focusAnimal = null,
   variant = "immersive",
-  initialLanguage = "en",
+  initialLanguage = "auto",
   onDataMutated,
 }: VoiceAssistantPanelProps) {
-  const [language, setLanguage] = useState<LanguageCode>(initialLanguage);
+  const [language, setLanguage] = useState<LanguageCode | "auto">("auto");
   const [speechOutput, setSpeechOutput] = useState(true);
   const [speechOverrideUnsupported, setSpeechOverrideUnsupported] =
     useState(false);
@@ -227,14 +227,8 @@ export function VoiceAssistantPanel({
             typeof MediaRecorder !== "undefined";
           setHdAvailable(canHd);
           // Default to instant Browser Speech whenever available so voice never blocks on cloud quota
-          const win = window as unknown as {
-            SpeechRecognition?: SpeechRecognitionCtor;
-            webkitSpeechRecognition?: SpeechRecognitionCtor;
-          };
-          const hasBrowserSpeech = Boolean(
-            win.SpeechRecognition || win.webkitSpeechRecognition
-          );
-          setCaptureMode(hasBrowserSpeech ? "browser" : canHd ? "hd" : "browser");
+          // Auto language detection needs the recorded-audio cloud path when available.
+          setCaptureMode(canHd ? "hd" : "browser");
         }
       )
       .catch(() => {});
@@ -328,15 +322,32 @@ export function VoiceAssistantPanel({
   }, [stopAudioMeter]);
 
   const speakReply = useCallback(
-    (text: string, lang: LanguageCode) => {
-      if (
-        !speechOutput ||
-        typeof window === "undefined" ||
-        !("speechSynthesis" in window)
-      ) {
-        return;
+    async (text: string, lang: LanguageCode) => {
+      if (!speechOutput || typeof window === "undefined") return;
+
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+
+      // Prefer natural Google/OpenAI speech when configured; retain browser TTS
+      // as a zero-key fallback so the prototype remains fully runnable.
+      try {
+        const response = await fetch("/api/assistant/speak", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, language: lang }),
+        });
+        if (response.ok && response.headers.get("content-type")?.includes("audio")) {
+          const audioUrl = URL.createObjectURL(await response.blob());
+          const audio = new Audio(audioUrl);
+          audio.onended = () => URL.revokeObjectURL(audioUrl);
+          audio.onerror = () => URL.revokeObjectURL(audioUrl);
+          await audio.play();
+          return;
+        }
+      } catch {
+        // Browser speech is the resilient fallback if cloud TTS is unavailable.
       }
-      window.speechSynthesis.cancel();
+
+      if (!("speechSynthesis" in window)) return;
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = LANGUAGES[lang].speechLocale;
       utterance.rate = 0.96;
@@ -359,7 +370,7 @@ export function VoiceAssistantPanel({
         const payload = JSON.stringify({
           message: cleaned,
           alternatives: alternatives?.length ? alternatives : undefined,
-          language,
+          language: language === "auto" ? "en" : language,
           focusAnimalId,
         });
 
@@ -590,7 +601,7 @@ export function VoiceAssistantPanel({
     const recognition = new Ctor();
     const isAndroid =
       typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
-    recognition.lang = LANGUAGES[language].speechLocale;
+    recognition.lang = language === "auto" ? "hi-IN" : LANGUAGES[language].speechLocale;
     recognition.interimResults = true;
     // Continuous mode on desktop prevents mid-sentence cutoff during pauses;
     // Android Chrome works more cleanly with single-shot to avoid duplicated segments.
@@ -811,7 +822,8 @@ export function VoiceAssistantPanel({
   const handleConfirmAction = async (
     turnId: string,
     action: PendingAssistantAction,
-    dbTurnId?: number
+    dbTurnId: number | undefined,
+    responseLanguage: LanguageCode
   ) => {
     setConfirmingId(turnId);
     setMicError(null);
@@ -822,7 +834,7 @@ export function VoiceAssistantPanel({
         body: JSON.stringify({
           confirmAction: action,
           turnId: dbTurnId,
-          language,
+          language: responseLanguage,
           replaceExisting: Boolean(action.existingMilkRecord),
         }),
       });
@@ -892,18 +904,16 @@ export function VoiceAssistantPanel({
   };
 
   const replaySpeech = (text: string, lang: LanguageCode) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = LANGUAGES[lang].speechLocale;
-    utterance.rate = 0.96;
-    window.speechSynthesis.speak(utterance);
+    void speakReply(text, lang);
   };
 
   const latestTurn = turns[0] ?? null;
   const activeAnimal = latestTurn?.response.matchedAnimal ?? focusAnimal ?? null;
   const promptAnimalName = focusAnimal?.name ?? herdOptions[0]?.name ?? "Gauri";
-  const samplePrompts = getSamplePrompts(language, promptAnimalName);
+  const samplePrompts = getSamplePrompts(
+    language === "auto" ? "en" : language,
+    promptAnimalName
+  );
   const isImmersive = variant === "immersive";
 
   return (
@@ -967,13 +977,16 @@ export function VoiceAssistantPanel({
               <select
                 aria-label="Voice assistant language"
                 value={language}
-                onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+                onChange={(e) => setLanguage(e.target.value as LanguageCode | "auto")}
                 className={`bg-transparent text-xs font-medium focus:outline-none cursor-pointer pr-1 ${
                   isImmersive
                     ? "text-[var(--stage-ink)]"
                     : "text-[var(--ink-primary)]"
                 }`}
               >
+                <option value="auto" className="bg-[var(--surface)] text-[var(--ink-primary)]">
+                  Auto-detect (Hindi / Gujarati / English)
+                </option>
                 {LANGUAGE_LIST.map((lang) => (
                   <option
                     key={lang.code}
@@ -1091,7 +1104,9 @@ export function VoiceAssistantPanel({
                       : "text-[var(--ink-muted)]"
                   }`}
                 >
-                  {`${LANGUAGES[language].nativeLabel} · ${LANGUAGES[language].speechLocale}`}
+                  {language === "auto"
+                    ? "Auto-detect · Hindi / Gujarati / English"
+                    : `${LANGUAGES[language].nativeLabel} · ${LANGUAGES[language].speechLocale}`}
                 </p>
                 <h2
                   className={`mt-2 font-serif text-3xl sm:text-[2.5rem] leading-[1.08] tracking-[-0.02em] ${
@@ -1655,7 +1670,8 @@ export function VoiceAssistantPanel({
                               void handleConfirmAction(
                                 turn.id,
                                 pending,
-                                turn.dbTurnId
+                                turn.dbTurnId,
+                                turn.response.language
                               )
                             }
                             className="pv-btn-primary"

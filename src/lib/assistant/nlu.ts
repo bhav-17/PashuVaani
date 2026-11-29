@@ -510,7 +510,7 @@ export function extractDateFromText(
   }
   if (
     /\b(yesterday)\b/i.test(lower) ||
-    /(काल|ગઈકાલે|ગયા કાલે|நேற்று|నిన్న|ನಿನ್ನೆ|গতকাল)/.test(text)
+    /(काल|ગઈકાલે|ગયા કાલે|gaikale|gai kale|நேற்று|నిన్న|ನಿನ್ನೆ|গতকাল)/.test(text)
   ) {
     return addDaysISO(today, -1);
   }
@@ -637,7 +637,7 @@ export function parseUtterance(
     /^(what|how|has|have|did|is|are|show|tell|when|any|list|give me)\b/i.test(
       lower
     ) ||
-    /(क्या|कैसा|कैसी|कब|कितना|बताओ|दिखाओ|हुआ|बदलाव|काय झाले|बदल|શું થયું|કેટલું|કેટલી|ક્યારે|કેમ|શું|કહો|બતાવો|ફેરફાર|ਕੀ ਹੋਇਆ|ਬਦਲਾਅ|என்ன நடந்தது|மாற்றம்|ఏమైంది|మార్పు|ಏನಾಯಿತು|ಬದಲಾವಣೆ|কী হয়েছে|পরিবর্তন)/.test(
+    /(क्या|कैसा|कैसी|कब|कितना|बताओ|दिखाओ|हुआ|बदलाव|काय झाले|बदल|શું થયું|કેટલું|કેટલી|ક્યારે|કેમ|શું|કહો|બતાવો|ફેરફાર|ketlu|ketli|ketla|shu thayu|shu|batavo|kaho|ਕੀ ਹੋਇਆ|ਬਦਲਾਅ|என்ன நடந்தது|மாற்றம்|ఏమైంది|మార్పు|ಏನಾಯಿತು|ಬದಲಾವಣೆ|কী হয়েছে|পরিবর্তন)/.test(
       normalized
     );
 
@@ -680,7 +680,7 @@ export function parseUtterance(
     // "Last week" means the previous seven complete days; "past 7 days"
     // includes today. Keep the range explicit so retrieval never silently
     // falls back to today's records.
-    const previousWeek = /\b(last week|previous week|past week|pichhle hafte|pichhle saptah)\b|पिछले हफ्ते|पिछले सप्ताह|ગયા અઠવાડિયે|ਪਿਛਲੇ ਹਫ਼ਤੇ|கடந்த வாரம்|గత వారం|ಕಳೆದ ವಾರ|গত সপ্তাহ/i.test(normalized);
+    const previousWeek = /\b(last week|previous week|past week|pichhle hafte|pichhle saptah|gaya athvadiye|gaya hafta|pachhla athvadiya)\b|પાછલા અઠવાડિયે|ગયા અઠવાડિયે|ਪਿਛਲੇ ਹਫ਼ਤੇ|கடந்த வாரம்|గత వారం|ಕಳೆದ ವಾರ|গত সপ্তাহ/i.test(normalized);
     const pastSevenDays = /\b(past 7 days|last 7 days|past seven days|last seven days)\b/i.test(normalized);
     if (previousWeek || pastSevenDays) {
       const today = getTodayISO();

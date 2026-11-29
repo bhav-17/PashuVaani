@@ -10,13 +10,17 @@ services:
       - PORT=3000
       - HOSTNAME=0.0.0.0
       - PASHUVAANI_DB_PATH=/app/data/pashuvaani.db
+      - PASHUVAANI_ENABLE_GPT_ASSIST=${PASHUVAANI_ENABLE_GPT_ASSIST:-true}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
       - OPENAI_MODEL=${OPENAI_MODEL:-}
       - OPENAI_TRANSCRIBE_MODEL=${OPENAI_TRANSCRIBE_MODEL:-}
+      - OPENAI_TTS_MODEL=${OPENAI_TTS_MODEL:-gpt-4o-mini-tts}
+      - OPENAI_TTS_VOICE=${OPENAI_TTS_VOICE:-coral}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-}
       - GOOGLE_CLOUD_SPEECH_API_KEY=${GOOGLE_CLOUD_SPEECH_API_KEY:-}
+      - GOOGLE_CLOUD_TTS_API_KEY=${GOOGLE_CLOUD_TTS_API_KEY:-}
     volumes:
       - pashuvaani_data:/app/data
       - pashuvaani_uploads:/app/public/uploads

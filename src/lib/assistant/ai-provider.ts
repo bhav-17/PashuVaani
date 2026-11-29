@@ -66,7 +66,15 @@ export function isGoogleCloudSpeechUsable(): boolean {
 }
 
 export function isLlmAssistEnabled(): boolean {
-  return process.env.PASHUVAANI_ENABLE_GPT_ASSIST === "true";
+  const hasProviderKey = Boolean(
+    process.env.OPENAI_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim()
+  );
+  // Provider credentials opt into smarter intent repair and grounded phrasing.
+  // Set the flag to false to keep all understanding local and avoid API usage.
+  return (
+    process.env.PASHUVAANI_ENABLE_GPT_ASSIST === "true" ||
+    (hasProviderKey && process.env.PASHUVAANI_ENABLE_GPT_ASSIST !== "false")
+  );
 }
 
 export function getActiveAiMode(): AiMode {
@@ -271,7 +279,7 @@ export async function extractStructuredIntentWithLLM(params: {
 
     const systemPrompt = [
     "You are the speech-understanding NLU layer for PashuVaani, an Indian dairy & livestock farm companion.",
-    "Farmers speak in English, Hindi, Marathi, Gujarati, Punjabi, Tamil, Telugu, Kannada, Bengali, or mixed Hinglish, and speech-to-text often mishears words (e.g., 'Gory'/'Glory'/'Gowri' -> 'Gauri', 'ate leaders' -> '8 litres', 'the warming' -> 'deworming', 'vacation' -> 'vaccination', 'father' -> 'fodder').",
+    "Farmers speak in English, Hindi, Gujarati, other Indian languages, or mixed Hinglish. Detect the actual language of the transcript; preferredLanguage is only a fallback when the language is genuinely ambiguous. Never translate the cleaned transcript into another language. Keep cleanedTranscript and the final reply in the farmer's detected language. Speech-to-text often mishears farm words (e.g., 'Gory'/'Glory'/'Gowri' -> 'Gauri', 'ate leaders' -> '8 litres', 'the warming' -> 'deworming', 'vacation' -> 'vaccination', 'father' -> 'fodder').",
     "Repair obvious speech-to-text spelling errors using ONLY the registered animals list below, and return STRICT JSON with these keys:",
     `{
   "cleanedTranscript": "corrected sentence in the farmer's language",
