@@ -67,8 +67,14 @@ function buildFarmGlossary(focusAnimalId?: number): {
 
   const prompt = [
     "PashuVaani Indian livestock & dairy farm voice note.",
+    "Transcribe exactly what the speaker said. Detect the spoken language from audio; do not infer language from the speaker's accent or from the UI language.",
+    "Preserve English words in Latin script even when spoken with an Indian accent. Do not transliterate English phrases into Devanagari or Gujarati script. Use Devanagari only for words actually spoken in Hindi and Gujarati script only for words actually spoken in Gujarati.",
+    "Registered animal names are proper nouns and must be transcribed exactly as listed below, not translated or replaced with similar-sounding common words.",
     focused
-      ? `Currently focused animal: ${focused.name} (${focused.tagNumber}, ${focused.breed || focused.species}).`
+      ? `Currently focused animal (preserve exact spelling): ${focused.name} (${focused.tagNumber}, ${focused.breed || focused.species}).`
+      : "",
+    ordered.length
+      ? `Exact registered animal names: ${ordered.map((a) => a.name).join(", ")}.`
       : "",
     herdSummary ? `Registered animals: ${herdSummary}.` : "",
     "Common terms: litres, milk yield, fodder, vaccination, deworming, mastitis, veterinary checkup, appetite, fever, दूध, लीटर, चारा, बुखार, टीकाकरण, દૂધ, લિટર, ચારો, તાવ, રસીકરણ।",
@@ -95,7 +101,7 @@ async function transcribeWithOpenAi(params: {
     process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1"
   ).replace(/\/$/, "");
   const model =
-    process.env.OPENAI_TRANSCRIBE_MODEL?.trim() || "gpt-4o-mini-transcribe";
+    process.env.OPENAI_TRANSCRIBE_MODEL?.trim() || "gpt-4o-transcribe";
 
   const attempt = async (m: string) => {
     const form = new FormData();
@@ -111,7 +117,7 @@ async function transcribeWithOpenAi(params: {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}` },
       body: form,
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(25000),
     });
     if (!res.ok) return { ok: false as const, status: res.status };
     const json = (await res.json()) as { text?: string };
