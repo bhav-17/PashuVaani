@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { BookOpen, Globe2, Mic, PawPrint } from "lucide-react";
 import type { LanguageCode } from "@/types/animal";
 
@@ -19,6 +19,24 @@ const NAV_LANGUAGES: { code: LanguageCode; label: string }[] = [
   { code: "gu", label: "ગુજરાતી" },
 ];
 
+const LANGUAGE_STORAGE_KEY = "pashuvaani-language";
+const LANGUAGE_CHANGE_EVENT = "pashuvaani:language-change";
+
+function readLanguage(): LanguageCode {
+  if (typeof window === "undefined") return "en";
+  const stored = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+  return stored === "hi" || stored === "gu" ? stored : "en";
+}
+
+function subscribeToLanguage(onChange: () => void) {
+  window.addEventListener(LANGUAGE_CHANGE_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(LANGUAGE_CHANGE_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
 function active(path: string, href: string) {
   return href === "/" ? path === "/" : path === href || path.startsWith(href + "/");
 }
@@ -26,20 +44,17 @@ function active(path: string, href: string) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const voice = path === "/assistant" || path.startsWith("/assistant/");
-  const [language, setLanguage] = useState<LanguageCode>("en");
-
-  useEffect(() => {
-    const stored = window.localStorage.getItem("pashuvaani-language");
-    if (stored === "en" || stored === "hi" || stored === "gu") {
-      setLanguage(stored);
-    }
-  }, []);
+  const language = useSyncExternalStore(
+    subscribeToLanguage,
+    readLanguage,
+    () => "en"
+  );
 
   function changeLanguage(next: LanguageCode) {
-    setLanguage(next);
-    window.localStorage.setItem("pashuvaani-language", next);
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
+    window.dispatchEvent(new Event(LANGUAGE_CHANGE_EVENT));
     window.dispatchEvent(
-      new CustomEvent("pashuvaani:language-change", { detail: next })
+      new CustomEvent(LANGUAGE_CHANGE_EVENT, { detail: next })
     );
   }
 
