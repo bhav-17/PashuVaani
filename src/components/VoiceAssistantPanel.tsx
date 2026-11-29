@@ -132,11 +132,7 @@ export function VoiceAssistantPanel({
   onDataMutated,
 }: VoiceAssistantPanelProps) {
   const { language: appLanguage } = useAppLanguage();
-  const [language, setLanguage] = useState<LanguageCode | "auto">(initialLanguage);
-
-  useEffect(() => {
-    setLanguage(initialLanguage === "auto" ? appLanguage : initialLanguage);
-  }, [appLanguage, initialLanguage]);
+  const [language, setLanguage] = useState<LanguageCode | "auto">(initialLanguage === "auto" ? appLanguage : initialLanguage);
   const [speechOutput, setSpeechOutput] = useState(true);
   const [speechOverrideUnsupported, setSpeechOverrideUnsupported] =
     useState(false);
