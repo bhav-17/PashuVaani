@@ -51,6 +51,23 @@ function buildFarmGlossary(focusAnimalId?: number): {
     "चारा",
     "बुखार",
     "टीकाकरण",
+    "દૂધ",
+    "લિટર",
+    "આજે",
+    "ગઈકાલે",
+    "ગયા અઠવાડિયે",
+    "કેટલું",
+    "આપ્યું",
+    "ચારો",
+    "તાવ",
+    "ડૉક્ટર",
+    "રસીકરણ",
+    "doodh",
+    "litre",
+    "aaje",
+    "gaikale",
+    "ketlu",
+    "aapyu",
   ];
 
   const prompt = [
@@ -59,7 +76,7 @@ function buildFarmGlossary(focusAnimalId?: number): {
       ? `Currently focused animal: ${focused.name} (${focused.tagNumber}, ${focused.breed || focused.species}).`
       : "",
     herdSummary ? `Registered animals: ${herdSummary}.` : "",
-    "Common terms: litres, milk yield, fodder, vaccination, deworming, mastitis, veterinary checkup, appetite, fever, दूध, लीटर, चारा, बुखार, टीकाकरण।",
+    "Common terms: litres, milk yield, fodder, vaccination, deworming, mastitis, veterinary checkup, appetite, fever, दूध, लीटर, चारा, बुखार, टीकाकरण, દૂધ, લિટર, ચારો, તાવ, રસીકરણ।",
   ]
     .filter(Boolean)
     .join(" ");
