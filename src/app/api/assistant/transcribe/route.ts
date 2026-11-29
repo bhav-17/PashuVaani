@@ -160,7 +160,7 @@ export async function POST(request: Request) {
     const language = normalizeLanguageCode(rawLanguage);
     const focusRaw = formData.get("focusAnimalId");
     const focusAnimalId =
-      typeof focusRaw === "string" && /^\\d+$/.test(focusRaw)
+      typeof focusRaw === "string" && /^\d+$/.test(focusRaw)
         ? Number.parseInt(focusRaw, 10)
         : undefined;
 
