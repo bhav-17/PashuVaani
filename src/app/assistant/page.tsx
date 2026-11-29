@@ -4,8 +4,9 @@ import {useSearchParams} from "next/navigation";
 import {VoiceAssistantPanel} from "@/components/VoiceAssistantPanel";
 import {getAnimalPhotoUrl} from "@/lib/animal-media";
 import {useAppLanguage} from "@/lib/app-language";
-import type {Animal,LanguageCode} from "@/types/animal";
+import type {Animal} from "@/types/animal";
 function AssistantContent(){
+ const {language,t}=useAppLanguage();
  const params=useSearchParams();const raw=params.get("animalId");const initial=raw&&/^\d+$/.test(raw)?Number(raw):null;
  const [animals,setAnimals]=useState<Animal[]>([]);const [selected,setSelected]=useState<number|null>(initial);
  useEffect(()=>{let live=true;fetch("/api/animals",{cache:"no-store"}).then(async(a)=>{if(!live)return;if(a.ok){const d=await a.json() as {animals?:Animal[]};setAnimals(d.animals??[]);}}).catch(()=>{});return()=>{live=false;};},[]);
