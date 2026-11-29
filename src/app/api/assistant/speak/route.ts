@@ -19,30 +19,34 @@ async function synthesizeWithGoogle(text: string, language: LanguageCode) {
   const voiceName = GOOGLE_VOICES[language];
   if (!voiceName) return null;
 
-  const response = await fetch(
-    `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        input: { text },
-        voice: {
-          languageCode: LANGUAGES[language].speechLocale,
-          name: voiceName,
-        },
-        audioConfig: {
-          audioEncoding: "MP3",
-          speakingRate: 0.96,
-        },
-      }),
-      signal: AbortSignal.timeout(12000),
-    }
-  );
+  try {
+    const response = await fetch(
+      `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          input: { text },
+          voice: {
+            languageCode: LANGUAGES[language].speechLocale,
+            name: voiceName,
+          },
+          audioConfig: {
+            audioEncoding: "MP3",
+            speakingRate: 0.96,
+          },
+        }),
+        signal: AbortSignal.timeout(12000),
+      }
+    );
 
-  if (!response.ok) return null;
-  const data = (await response.json()) as { audioContent?: string };
-  if (!data.audioContent) return null;
-  return Buffer.from(data.audioContent, "base64");
+    if (!response.ok) return null;
+    const data = (await response.json()) as { audioContent?: string };
+    if (!data.audioContent) return null;
+    return Buffer.from(data.audioContent, "base64");
+  } catch {
+    return null;
+  }
 }
 
 async function synthesizeWithOpenAI(text: string, language: LanguageCode) {
@@ -54,24 +58,28 @@ async function synthesizeWithOpenAI(text: string, language: LanguageCode) {
   ).replace(/\/$/, "");
   const model = process.env.OPENAI_TTS_MODEL?.trim() || "gpt-4o-mini-tts";
 
-  const response = await fetch(`${baseUrl}/audio/speech`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      voice: process.env.OPENAI_TTS_VOICE?.trim() || "coral",
-      input: text,
-      instructions: `Speak naturally and clearly in ${LANGUAGES[language].promptName}. Use a warm, friendly Indian conversational delivery. Do not translate or change the words.`,
-      response_format: "mp3",
-    }),
-    signal: AbortSignal.timeout(15000),
-  });
+  try {
+    const response = await fetch(`${baseUrl}/audio/speech`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        voice: process.env.OPENAI_TTS_VOICE?.trim() || "coral",
+        input: text,
+        instructions: `Speak naturally and clearly in ${LANGUAGES[language].promptName}. Use a warm, friendly Indian conversational delivery. Do not translate or change the words.`,
+        response_format: "mp3",
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
 
-  if (!response.ok) return null;
-  return Buffer.from(await response.arrayBuffer());
+    if (!response.ok) return null;
+    return Buffer.from(await response.arrayBuffer());
+  } catch {
+    return null;
+  }
 }
 
 export async function POST(request: Request) {
