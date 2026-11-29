@@ -227,15 +227,8 @@ export function VoiceAssistantPanel({
             typeof MediaRecorder !== "undefined";
           setHdAvailable(canHd);
           // Default to instant Browser Speech whenever available so voice never blocks on cloud quota
-          const win = window as unknown as {
-            SpeechRecognition?: SpeechRecognitionCtor;
-            webkitSpeechRecognition?: SpeechRecognitionCtor;
-          };
-          const hasBrowserSpeech = Boolean(
-            win.SpeechRecognition || win.webkitSpeechRecognition
-          );
           // Auto language detection needs the recorded-audio cloud path when available.
-          setCaptureMode(canHd ? "hd" : hasBrowserSpeech ? "browser" : "browser");
+          setCaptureMode(canHd ? "hd" : "browser");
         }
       )
       .catch(() => {});
