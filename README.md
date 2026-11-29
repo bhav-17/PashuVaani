@@ -11,16 +11,16 @@ PashuVaani is a voice-first livestock management and animal-care companion built
 PashuVaani is intentionally focused on one end-to-end task: **recording and recalling daily dairy milk entries by voice**.
 
 1. **Speak first:** farmers say a natural phrase such as "Gauri ne aaj 8 litre doodh diya".
-2. **Local understanding:** local NLU identifies the animal, quantity and date without requiring an AI API key.
+2. **OpenAI understanding:** OpenAI interprets natural speech, corrects transcription errors, and extracts the animal, quantity, date, and intent. Browser/local fallback remains available without an API key.
 3. **Confirm before saving:** the farmer reviews the extracted milk entry before it is written to SQLite.
 4. **Recall from memory:** ask how much milk an animal gave yesterday or last week; answers are grounded in saved records.
 5. **Simple supporting screens:** basic animal profiles and a read-only milk record history.
 
-The voice assistant supports **automatic Hindi, Gujarati, and Indian English detection**, plus a manual language override. Native Hindi/Gujarati scripts and common romanized Hindi/Gujarati phrases are detected after transcription. Replies use the detected language for both on-screen text and speech.
+The voice assistant supports **automatic Hindi, Gujarati, and Indian English detection**, plus a manual language override. OpenAI transcribes the original speech, detects the language, interprets the farmer's intent, and generates replies in that language for both on-screen text and speech.
 
-When cloud credentials are configured, the voice pipeline prefers Google Cloud Speech-to-Text for Indian-language recognition, then Gemini audio, then OpenAI transcription. Speech output prefers Google's native Hindi/Gujarati voices, then OpenAI TTS. Browser speech recognition and browser speech synthesis remain the no-key fallback. For reliable automatic language detection, configure at least one cloud transcription provider.
+OpenAI is the only cloud AI provider: it handles audio transcription, structured intent understanding, transcript correction, grounded reply generation, and speech synthesis. The model detects Hindi, Gujarati, Indian English, and mixed-language speech from the audio when Auto mode is selected. Browser speech recognition and browser speech synthesis remain no-key fallbacks so the prototype can still start without credentials.
 
-When OpenAI or Gemini credentials are supplied, structured intent repair and grounded reply enhancement are enabled automatically. Set `PASHUVAANI_ENABLE_GPT_ASSIST=false` to disable LLM calls and use local NLU only. The core demo still works without credentials.
+Configure `OPENAI_API_KEY` to enable the complete cloud voice experience. Set `PASHUVAANI_ENABLE_GPT_ASSIST=false` to disable OpenAI intent understanding and reply enhancement; cloud transcription and TTS still use OpenAI when configured.
 
 Health notes and reminders remain in the underlying data/API layer for future expansion and safety continuity, but they are not part of the main prototype navigation or demo flow.
 
@@ -73,9 +73,9 @@ npm start
 
 ---
 
-## Optional AI Provider Configuration
+## OpenAI Voice & AI Configuration
 
-Copy `.env.example` to `.env.local` only if you explicitly want to experiment with optional GPT/Gemini assistance:
+Copy `.env.example` to `.env.local` to enable OpenAI transcription, understanding, and speech:
 
 ```bash
 cp .env.example .env.local
@@ -83,15 +83,15 @@ cp .env.example .env.local
 
 Supported environment variables:
 - `PASHUVAANI_DB_PATH` — Optional SQLite path override (defaults to `./data/pashuvaani.db`)
-- `GOOGLE_CLOUD_SPEECH_API_KEY` — Google Cloud Speech-to-Text (also used as the TTS credential if the TTS key is omitted and the key has that API enabled)
-- `GOOGLE_CLOUD_TTS_API_KEY` — Optional separate Google Cloud Text-to-Speech key
-- `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_TRANSCRIBE_MODEL` — OpenAI transcription fallback
-- `OPENAI_TTS_MODEL`, `OPENAI_TTS_VOICE` — OpenAI speech output fallback
-- `PASHUVAANI_ENABLE_GPT_ASSIST=false` — Disable LLM intent repair and reply enhancement (enabled automatically when an OpenAI/Gemini key is configured)
-- `OPENAI_MODEL` — OpenAI chat model used for optional LLM assistance
-- `GEMINI_API_KEY`, `GEMINI_MODEL` — Gemini audio transcription and optional LLM assistance
+- `OPENAI_API_KEY` — Required for OpenAI-powered cloud voice and intelligence
+- `OPENAI_BASE_URL` — OpenAI API base URL (defaults to the official API)
+- `OPENAI_TRANSCRIBE_MODEL` — Audio transcription model (defaults to `gpt-4o-mini-transcribe`)
+- `OPENAI_MODEL` — Structured intent understanding and grounded reply model (defaults to `gpt-4o-mini`)
+- `OPENAI_TTS_MODEL` — Spoken response model (defaults to `gpt-4o-mini-tts`)
+- `OPENAI_TTS_VOICE` — Voice selection (defaults to `coral`)
+- `PASHUVAANI_ENABLE_GPT_ASSIST=false` — Disable OpenAI intent understanding and reply enhancement while retaining OpenAI transcription/TTS
 
-The core record workflow remains available without paid AI services. Cloud speech providers are used automatically when their keys are configured; otherwise the browser fallback is used. LLM-based intent repair/reply enhancement activates when OpenAI/Gemini credentials are present; set `PASHUVAANI_ENABLE_GPT_ASSIST=false` to avoid those API calls. Browser speech recognition may use network services and does not guarantee offline transcription.
+Without an API key, the app still starts and uses browser speech features where supported. Cloud transcription and OpenAI TTS require a valid OpenAI API key and are billed according to OpenAI API pricing.
 
 ---
 

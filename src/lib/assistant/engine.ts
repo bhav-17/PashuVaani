@@ -33,32 +33,15 @@ function getVetSafetyNotice(lang: LanguageCode): string {
 }
 
 function buildAnimalFacts(animal: Animal): AssistantFact[] {
-  const facts: AssistantFact[] = [
+  // Action confirmations should not be polluted with unrelated recent symptoms
+  // or milk entries. Relevant historical facts are fetched by query handlers.
+  return [
     {
       label: "Animal",
       value: `${animal.name} (${animal.tagNumber} · ${animal.breed || animal.species})`,
       source: "animal",
     },
   ];
-  const recentHealth = listHealthRecords({ animalId: animal.id, limit: 2 });
-  for (const h of recentHealth) {
-    facts.push({
-      label: h.category,
-      value: h.title,
-      date: h.recordDate,
-      source: "health",
-    });
-  }
-  const recentMilk = listMilkRecords({ animalId: animal.id, limit: 2 });
-  for (const m of recentMilk) {
-    facts.push({
-      label: "Recorded Milk",
-      value: `${m.quantityLitres} L`,
-      date: m.recordDate,
-      source: "milk",
-    });
-  }
-  return facts;
 }
 
 export async function interpretAssistantMessage(params: {

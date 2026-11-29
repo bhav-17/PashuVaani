@@ -11,14 +11,16 @@ import {
   type ReminderCategory,
 } from "@/types/animal";
 
-export type AiMode = "local-nlu" | "openai" | "gemini";
+export type AiMode = "local-nlu" | "openai";
 
 const COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes cooldown after auth/quota/network failure
 let openAiBlockedUntil = 0;
-let geminiBlockedUntil = 0;
-let googleSpeechBlockedUntil = 0;
 let openAiVerifiedHealthy: boolean | null = null;
-let geminiVerifiedHealthy: boolean | null = null;
+
+/** True when an OpenAI key is configured and the provider circuit breaker is open. */
+export function isOpenAiUsable(): boolean {
+  return Boolean(process.env.OPENAI_API_KEY?.trim()) && Date.now() >= openAiBlockedUntil;
+}
 
 export function markOpenAiUnavailable(cooldownMs = COOLDOWN_MS) {
   openAiBlockedUntil = Date.now() + cooldownMs;
@@ -30,45 +32,8 @@ export function markOpenAiHealthy() {
   openAiVerifiedHealthy = true;
 }
 
-export function markGeminiUnavailable(cooldownMs = COOLDOWN_MS) {
-  geminiBlockedUntil = Date.now() + cooldownMs;
-  geminiVerifiedHealthy = false;
-}
-
-export function markGeminiHealthy() {
-  geminiBlockedUntil = 0;
-  geminiVerifiedHealthy = true;
-}
-
-export function markGoogleSpeechUnavailable(cooldownMs = COOLDOWN_MS) {
-  googleSpeechBlockedUntil = Date.now() + cooldownMs;
-}
-
-export function isOpenAiUsable(): boolean {
-  return (
-    Boolean(process.env.OPENAI_API_KEY?.trim()) &&
-    Date.now() >= openAiBlockedUntil
-  );
-}
-
-export function isGeminiUsable(): boolean {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  return (
-    Boolean(key && key.startsWith("AIza")) && Date.now() >= geminiBlockedUntil
-  );
-}
-
-export function isGoogleCloudSpeechUsable(): boolean {
-  return (
-    Boolean(process.env.GOOGLE_CLOUD_SPEECH_API_KEY?.trim()) &&
-    Date.now() >= googleSpeechBlockedUntil
-  );
-}
-
 export function isLlmAssistEnabled(): boolean {
-  const hasProviderKey = Boolean(
-    process.env.OPENAI_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim()
-  );
+  const hasProviderKey = Boolean(process.env.OPENAI_API_KEY?.trim());
   // Provider credentials opt into smarter intent repair and grounded phrasing.
   // Set the flag to false to keep all understanding local and avoid API usage.
   return (
@@ -80,19 +45,12 @@ export function isLlmAssistEnabled(): boolean {
 export function getActiveAiMode(): AiMode {
   if (!isLlmAssistEnabled()) return "local-nlu";
   if (isOpenAiUsable()) return "openai";
-  if (isGeminiUsable()) return "gemini";
   return "local-nlu";
 }
 
-export type TranscriptionEngine =
-  | "google-cloud-stt"
-  | "gemini-audio"
-  | "openai-transcribe"
-  | "browser-speech";
+export type TranscriptionEngine = "openai-transcribe" | "browser-speech";
 
 export function getBestTranscriptionEngine(): TranscriptionEngine {
-  if (isGoogleCloudSpeechUsable()) return "google-cloud-stt";
-  if (isGeminiUsable() && geminiVerifiedHealthy !== false) return "gemini-audio";
   if (isOpenAiUsable() && openAiVerifiedHealthy !== false)
     return "openai-transcribe";
   return "browser-speech";
@@ -168,7 +126,7 @@ async function callOpenAiText(
           { role: "user", content: userPrompt },
         ],
       }),
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(12000),
     });
     if (!res.ok) {
       // Trip circuit breaker so subsequent voice turns stay instant on offline NLU
@@ -191,72 +149,14 @@ async function callOpenAiText(
   }
 }
 
-async function callGeminiText(
-  systemPrompt: string,
-  userPrompt: string,
-  jsonMode = false
-): Promise<string | null> {
-  if (!isGeminiUsable()) return null;
-  const apiKey = process.env.GEMINI_API_KEY!.trim();
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
-
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        model
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-          generationConfig: {
-            temperature: 0.1,
-            ...(jsonMode ? { responseMimeType: "application/json" } : {}),
-          },
-        }),
-        signal: AbortSignal.timeout(4500),
-      }
-    );
-    if (!res.ok) {
-      if (
-        res.status === 400 ||
-        res.status === 401 ||
-        res.status === 403 ||
-        res.status === 429
-      ) {
-        markGeminiUnavailable();
-      } else {
-        markGeminiUnavailable(60_000);
-      }
-      return null;
-    }
-    const json = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    return json.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? null;
-  } catch {
-    markGeminiUnavailable(60_000);
-    return null;
-  }
-}
-
 async function callBestAvailableLlm(
   systemPrompt: string,
   userPrompt: string,
   jsonMode = false
 ): Promise<{ text: string; mode: AiMode } | null> {
-  if (!isLlmAssistEnabled()) return null;
-  if (isOpenAiUsable()) {
-    const text = await callOpenAiText(systemPrompt, userPrompt, jsonMode);
-    if (text) return { text, mode: "openai" };
-  }
-  if (isGeminiUsable()) {
-    const text = await callGeminiText(systemPrompt, userPrompt, jsonMode);
-    if (text) return { text, mode: "gemini" };
-  }
-  return null;
+  if (!isLlmAssistEnabled() || !isOpenAiUsable()) return null;
+  const text = await callOpenAiText(systemPrompt, userPrompt, jsonMode);
+  return text ? { text, mode: "openai" } : null;
 }
 
 export async function extractStructuredIntentWithLLM(params: {
@@ -279,7 +179,9 @@ export async function extractStructuredIntentWithLLM(params: {
 
     const systemPrompt = [
     "You are the speech-understanding NLU layer for PashuVaani, an Indian dairy & livestock farm companion.",
-    "Farmers speak in English, Hindi, Gujarati, other Indian languages, or mixed Hinglish. Detect the actual language of the transcript; preferredLanguage is only a fallback when the language is genuinely ambiguous. Never translate the cleaned transcript into another language. Keep cleanedTranscript and the final reply in the farmer's detected language. Speech-to-text often mishears farm words (e.g., 'Gory'/'Glory'/'Gowri' -> 'Gauri', 'ate leaders' -> '8 litres', 'the warming' -> 'deworming', 'vacation' -> 'vaccination', 'father' -> 'fodder').",
+    "Farmers speak in English, Hindi, Gujarati, or mixed Hinglish. Detect the language the farmer actually SPOKE, not merely the script used by speech recognition. IMPORTANT: browser/ASR may write spoken English phonetically in Devanagari, for example 'इस नॉट ईटिंग प्रॉपरली' means 'is not eating properly', not Hindi. Convert such clearly English phonetic words back into normal English in Latin script and set language='en'. For genuine Hindi, use natural Hindi in Devanagari; for genuine Gujarati, use natural Gujarati in Gujarati script; for mixed Hinglish, preserve the mix and choose the dominant language. Never turn English words into phonetic Hindi/Gujarati transliteration. Correct animal-name ASR errors against the registered herd: 'Gory', 'Gori', 'Gowri', 'गोरी', 'गौरी' can mean registered animal 'Gauri'. Other common errors: 'ate leaders' -> '8 litres', 'the warming' -> 'deworming', 'vacation' -> 'vaccination', 'father' -> 'fodder'.",
+    "Intent examples: 'Gauri is not eating properly' is a health observation (log_health), not a query about old records and not a milk entry. 'Gauri gave 8 litres today' is log_milk. 'How much milk did Gauri give last week?' is query_history. Only classify an utterance as a question when the farmer is actually asking a question.",
+    "When a farmer reports a symptom such as not eating, do not invent a diagnosis. Keep the description faithful to the farmer's words. Do not create a reminder unless the farmer explicitly asks to be reminded.",
     "Repair obvious speech-to-text spelling errors using ONLY the registered animals list below, and return STRICT JSON with these keys:",
     `{
   "cleanedTranscript": "corrected sentence in the farmer's language",
@@ -414,8 +316,10 @@ export async function enhanceGroundedReply(params: {
     "1. Never invent any historical dates, milk figures, health observations, or diagnoses.",
     "2. Never prescribe medications or dosages.",
     "3. Only rely on the verified database facts provided below.",
-    "4. Keep replies concise (2-3 clear sentences), warm, and natural to hear aloud.",
-    `5. Respond naturally in simple conversational ${LANGUAGES[params.language].promptName}.`,
+    "4. Keep replies concise (1-2 clear sentences), warm, and natural to hear aloud.",
+    "5. Do not add generic feature suggestions, menus, or actions that are not present in the baseline draft. Do not combine health, reminder, and milk workflows. Preserve the baseline intent exactly.",
+    "6. Never mention or cite records that are not included in the verified database facts. If facts are empty, do not imply that any historical record was checked.",
+    `7. Respond naturally in simple conversational ${LANGUAGES[params.language].promptName}.`,
   ].join("\n");
 
   const userPrompt = [
