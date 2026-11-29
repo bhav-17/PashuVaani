@@ -201,13 +201,13 @@ export function detectLanguageFromText(
   fallback: LanguageCode = "en"
 ): LanguageCode {
   // Native scripts are the most reliable signal and take precedence over UI preference.
-  if (/[\\u0A80-\\u0AFF]/.test(text)) return "gu";
-  if (/[\\u0A00-\\u0A7F]/.test(text)) return "pa";
-  if (/[\\u0B80-\\u0BFF]/.test(text)) return "ta";
-  if (/[\\u0C00-\\u0C7F]/.test(text)) return "te";
-  if (/[\\u0C80-\\u0CFF]/.test(text)) return "kn";
-  if (/[\\u0980-\\u09FF]/.test(text)) return "bn";
-  if (/[\\u0900-\\u097F]/.test(text)) {
+  if (/[\u0A80-\u0AFF]/.test(text)) return "gu";
+  if (/[\u0A00-\u0A7F]/.test(text)) return "pa";
+  if (/[\u0B80-\u0BFF]/.test(text)) return "ta";
+  if (/[\u0C00-\u0C7F]/.test(text)) return "te";
+  if (/[\u0C80-\u0CFF]/.test(text)) return "kn";
+  if (/[\u0980-\u09FF]/.test(text)) return "bn";
+  if (/[\u0900-\u097F]/.test(text)) {
     if (/(आहे|नाहीये|उद्या|दिले|तपासणी|आठवण|झाले|माझ्या|गाईने)/.test(text)) {
       return "mr";
     }
