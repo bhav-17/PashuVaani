@@ -680,7 +680,7 @@ export function parseUtterance(
     // "Last week" means the previous seven complete days; "past 7 days"
     // includes today. Keep the range explicit so retrieval never silently
     // falls back to today's records.
-    const previousWeek = /\b(last week|previous week|past week|pichhle hafte|pichhle saptah)\b|पिछले हफ्ते|पिछले सप्ताह|ગયા અઠવાડિયે|ਪਿਛਲੇ ਹਫ਼ਤੇ|கடந்த வாரம்|గత వారం|ಕಳೆದ ವಾರ|গত সপ্তাহ/i.test(normalized);
+    const previousWeek = /\b(last week|previous week|past week|pichhle hafte|pichhle saptah|gaya athvadiye|gaya hafta|pachhla athvadiya)\b|પાછલા અઠવાડિયે|ગયા અઠવાડિયે|ਪਿਛਲੇ ਹਫ਼ਤੇ|கடந்த வாரம்|గత వారం|ಕಳೆದ ವಾರ|গত সপ্তাহ/i.test(normalized);
     const pastSevenDays = /\b(past 7 days|last 7 days|past seven days|last seven days)\b/i.test(normalized);
     if (previousWeek || pastSevenDays) {
       const today = getTodayISO();
