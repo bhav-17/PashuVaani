@@ -5,7 +5,7 @@ import {
   markOpenAiUnavailable,
 } from "@/lib/assistant/ai-provider";
 import { badRequest, ok, serverError } from "@/lib/http";
-import { LANGUAGES, normalizeLanguageCode } from "@/lib/languages";
+import { normalizeLanguageCode } from "@/lib/languages";
 import { listAnimals } from "@/lib/repositories/farm-repository";
 import type { LanguageCode } from "@/types/animal";
 
