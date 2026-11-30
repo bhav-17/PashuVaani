@@ -12,6 +12,7 @@ import type {
   AnimalWithSummary,
   AssistantFact,
   AssistantResponse,
+  PendingAssistantAction,
   DailyMilkPoint,
   DashboardData,
   FarmSettings,
@@ -982,6 +983,7 @@ interface AssistantTurnRow {
   facts_json: string;
   safety_notice: string | null;
   action_status: "pending" | "confirmed" | "discarded" | null;
+  pending_action_json: string | null;
   created_at: string;
 }
 
@@ -996,13 +998,14 @@ export function saveAssistantTurn(input: {
   facts: AssistantFact[];
   safetyNotice: string | null;
   actionStatus: "pending" | "confirmed" | "discarded" | null;
+  pendingAction: PendingAssistantAction | null;
 }): number {
   const db = getDb();
   const res = db
     .prepare(
       `INSERT INTO assistant_turns (
-        animal_id, user_text, cleaned_transcript, reply, language, intent, ai_mode, facts_json, safety_notice, action_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        animal_id, user_text, cleaned_transcript, reply, language, intent, ai_mode, facts_json, safety_notice, action_status, pending_action_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.animalId,
@@ -1014,7 +1017,8 @@ export function saveAssistantTurn(input: {
       input.aiMode,
       JSON.stringify(input.facts),
       input.safetyNotice,
-      input.actionStatus
+      input.actionStatus,
+      input.pendingAction ? JSON.stringify(input.pendingAction) : null
     );
   return Number(res.lastInsertRowid);
 }
@@ -1027,6 +1031,7 @@ export function updateAssistantTurn(
     facts?: AssistantFact[];
     safetyNotice?: string | null;
     animalId?: number | null;
+    pendingAction?: PendingAssistantAction | null;
   }
 ): void {
   const db = getDb();
@@ -1037,7 +1042,7 @@ export function updateAssistantTurn(
 
   db.prepare(
     `UPDATE assistant_turns
-     SET action_status = ?, reply = ?, facts_json = ?, safety_notice = ?, animal_id = ?
+     SET action_status = ?, reply = ?, facts_json = ?, safety_notice = ?, animal_id = ?, pending_action_json = ?
      WHERE id = ?`
   ).run(
     patch.actionStatus !== undefined ? patch.actionStatus : row.action_status,
@@ -1045,6 +1050,9 @@ export function updateAssistantTurn(
     patch.facts !== undefined ? JSON.stringify(patch.facts) : row.facts_json,
     patch.safetyNotice !== undefined ? patch.safetyNotice : row.safety_notice,
     patch.animalId !== undefined ? patch.animalId : row.animal_id,
+    patch.pendingAction !== undefined
+      ? patch.pendingAction ? JSON.stringify(patch.pendingAction) : null
+      : row.pending_action_json,
     id
   );
 }
@@ -1069,11 +1077,19 @@ export function listAssistantTurns(options?: {
 
   return rows.map((row) => {
     let facts: AssistantFact[] = [];
+    let pendingAction: PendingAssistantAction | null = null;
     try {
       const parsed = JSON.parse(row.facts_json);
       if (Array.isArray(parsed)) facts = parsed as AssistantFact[];
     } catch {
       facts = [];
+    }
+    try {
+      if (row.pending_action_json) {
+        pendingAction = JSON.parse(row.pending_action_json) as PendingAssistantAction;
+      }
+    } catch {
+      pendingAction = null;
     }
     return {
       id: row.id,
@@ -1088,6 +1104,7 @@ export function listAssistantTurns(options?: {
       facts,
       safetyNotice: row.safety_notice,
       actionStatus: row.action_status,
+      pendingAction: row.action_status === "pending" ? pendingAction : null,
       createdAt: row.created_at,
     };
   });
