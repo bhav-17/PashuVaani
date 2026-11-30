@@ -1,5 +1,5 @@
 import { badRequest, serverError } from "@/lib/http";
-import { LANGUAGES } from "@/lib/languages";
+import { LANGUAGES, normalizeLanguageCode } from "@/lib/languages";
 import { resetCircuitBreaker, getCircuitBreakerState } from "@/lib/assistant/ai-provider";
 import type { LanguageCode } from "@/types/animal";
 
