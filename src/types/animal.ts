@@ -300,5 +300,6 @@ export interface StoredAssistantTurn {
   facts: AssistantFact[];
   safetyNotice: string | null;
   actionStatus: "pending" | "confirmed" | "discarded" | null;
+  pendingAction: PendingAssistantAction | null;
   createdAt: string;
 }
