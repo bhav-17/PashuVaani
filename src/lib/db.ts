@@ -16,7 +16,7 @@ export interface SqliteConnection {
   prepare(sql: string): SqliteStatement;
 }
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const globalForDb = globalThis as unknown as {
   __pashuvaaniDb?: SqliteConnection;
@@ -130,6 +130,7 @@ function initializeSchema(db: SqliteConnection) {
       facts_json TEXT NOT NULL DEFAULT '[]',
       safety_notice TEXT,
       action_status TEXT,
+      pending_action_json TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (animal_id) REFERENCES animals(id) ON DELETE SET NULL
     );
@@ -138,6 +139,13 @@ function initializeSchema(db: SqliteConnection) {
       ON assistant_turns(created_at DESC, id DESC);
   `);
 
+  // Additive migration for pending assistant actions in existing local databases.
+  const assistantColumns = db
+    .prepare("PRAGMA table_info(assistant_turns)")
+    .all() as Array<{ name: string }>;
+  if (!assistantColumns.some((column) => column.name === "pending_action_json")) {
+    db.exec("ALTER TABLE assistant_turns ADD COLUMN pending_action_json TEXT");
+  }
   const settingsCount = db
     .prepare("SELECT COUNT(*) as count FROM farm_settings")
     .get() as { count: number };
