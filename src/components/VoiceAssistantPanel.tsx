@@ -266,7 +266,7 @@ export function VoiceAssistantPanel({
             intent: row.intent,
             matchedAnimal: row.matchedAnimal,
             facts: row.facts,
-            pendingAction: null,
+            pendingAction: row.pendingAction,
             safetyNotice: row.safetyNotice,
             aiMode: row.aiMode,
           },
@@ -821,6 +821,26 @@ export function VoiceAssistantPanel({
         };
       })
     );
+    const turn = turns.find((item) => item.id === turnId);
+    const current = turn?.response.pendingAction;
+    if (turn?.dbTurnId && current) {
+      let animalPatch: Partial<PendingAssistantAction> = {};
+      if (patch.animalId && patch.animalId !== current.animalId) {
+        const found = herdOptions.find((a) => a.id === patch.animalId);
+        if (found) {
+          animalPatch = { animalId: found.id, animalName: found.name, animalTag: found.tagNumber, animalSpecies: found.species, animalBreed: found.breed };
+        }
+      }
+      void fetch("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          updatePendingTurnId: turn.dbTurnId,
+          pendingAction: { ...current, ...patch, ...animalPatch },
+          language,
+        }),
+      }).catch(() => {});
+    }
   };
 
   const toggleEditAction = (turnId: string) => {
@@ -866,7 +886,7 @@ export function VoiceAssistantPanel({
                 editingAction: false,
                 response: {
                   ...result,
-                  pendingAction: result.executed ? null : result.pendingAction,
+                  pendingAction: result.executed ? null : result.pendingAction ?? action,
                 },
               }
             : t
