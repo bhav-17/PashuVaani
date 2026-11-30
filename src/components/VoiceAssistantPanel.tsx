@@ -257,7 +257,9 @@ export function VoiceAssistantPanel({
           actionState:
             row.actionStatus === "confirmed" || row.actionStatus === "discarded"
               ? row.actionStatus
-              : undefined,
+              : row.actionStatus === "pending" && row.pendingAction
+                ? "pending"
+                : undefined,
           response: {
             turnId: row.id,
             reply: row.reply,
