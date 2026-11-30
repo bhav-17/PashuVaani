@@ -22,6 +22,22 @@ export function isOpenAiUsable(): boolean {
   return Boolean(process.env.OPENAI_API_KEY?.trim()) && Date.now() >= openAiBlockedUntil;
 }
 
+/** Returns the current circuit breaker state for diagnostics. */
+export function getCircuitBreakerState() {
+  return {
+    isUsable: isOpenAiUsable(),
+    blockedUntil: openAiBlockedUntil,
+    timeRemainingMs: Math.max(0, openAiBlockedUntil - Date.now()),
+    cooldownMs: COOLDOWN_MS,
+  };
+}
+
+/** Manually reset the circuit breaker (for recovery from transient errors). */
+export function resetCircuitBreaker() {
+  openAiBlockedUntil = 0;
+  openAiVerifiedHealthy = true;
+}
+
 export function markOpenAiUnavailable(cooldownMs = COOLDOWN_MS) {
   openAiBlockedUntil = Date.now() + cooldownMs;
   openAiVerifiedHealthy = false;

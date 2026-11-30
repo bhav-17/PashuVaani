@@ -1,5 +1,6 @@
 import { badRequest, serverError } from "@/lib/http";
-import { LANGUAGES, normalizeLanguageCode } from "@/lib/languages";
+import { LANGUAGES } from "@/lib/languages";
+import { resetCircuitBreaker, getCircuitBreakerState } from "@/lib/assistant/ai-provider";
 import type { LanguageCode } from "@/types/animal";
 
 export const runtime = "nodejs";
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
     const audio = await synthesizeWithOpenAI(text, language);
     if (!audio) {
       return Response.json(
-        { available: false, provider: "browser-speech" },
+        { available: false, provider: "browser-speech", circuitBreaker: getCircuitBreakerState() },
         { status: 503 }
       );
     }

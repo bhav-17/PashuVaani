@@ -3,6 +3,8 @@ import {
   isOpenAiUsable,
   markOpenAiHealthy,
   markOpenAiUnavailable,
+  resetCircuitBreaker,
+  getCircuitBreakerState,
 } from "@/lib/assistant/ai-provider";
 import { badRequest, ok, serverError } from "@/lib/http";
 import { normalizeLanguageCode } from "@/lib/languages";
@@ -149,11 +151,24 @@ async function transcribeWithOpenAi(params: {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const reset = searchParams.get("reset");
+
+  if (reset === "true") {
+    resetCircuitBreaker();
+    return ok({
+      success: true,
+      message: "Circuit breaker reset successfully",
+      isOpenAiUsable: true,
+    });
+  }
+
   const engine = getBestTranscriptionEngine();
   return ok({
     available: engine !== "browser-speech",
     engine,
+    circuitBreaker: isOpenAiUsable() ? null : getCircuitBreakerState(),
   });
 }
 
@@ -182,6 +197,7 @@ export async function POST(request: Request) {
           available: false,
           reason: "openai_not_configured",
           error: "OpenAI is not configured. Switched to browser voice fallback.",
+          circuitBreaker: getCircuitBreakerState(),
         },
         503
       );
@@ -209,6 +225,7 @@ export async function POST(request: Request) {
         available: false,
         reason: "openai_transcription_failed",
         error: "OpenAI transcription is temporarily unavailable. Please try again or use browser voice.",
+        circuitBreaker: getCircuitBreakerState(),
       },
       503
     );
