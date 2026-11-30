@@ -44,10 +44,20 @@ export async function POST(request: Request) {
     const language = normalizeLanguageCode(body.language);
 
     if (typeof body.discardTurnId === "number" && body.discardTurnId > 0) {
-      updateAssistantTurn(body.discardTurnId, { actionStatus: "discarded" });
+      updateAssistantTurn(body.discardTurnId, { actionStatus: "discarded", pendingAction: null });
       return ok({ discarded: true });
     }
 
+    if (typeof body.updatePendingTurnId === "number" && body.updatePendingTurnId > 0) {
+      if (!body.pendingAction || typeof body.pendingAction !== "object") {
+        return badRequest("A pending action is required.");
+      }
+      updateAssistantTurn(body.updatePendingTurnId, {
+        actionStatus: "pending",
+        pendingAction: body.pendingAction as PendingAssistantAction,
+      });
+      return ok({ updated: true });
+    }
     if (body.confirmAction && typeof body.confirmAction === "object") {
       const result = executeConfirmedAssistantAction({
         action: body.confirmAction as PendingAssistantAction,
@@ -61,6 +71,7 @@ export async function POST(request: Request) {
           facts: result.facts,
           safetyNotice: result.safetyNotice,
           animalId: result.matchedAnimal?.id ?? null,
+          pendingAction: result.executed ? null : result.pendingAction,
         });
       }
       return ok(result);
@@ -101,6 +112,7 @@ export async function POST(request: Request) {
       facts: response.facts,
       safetyNotice: response.safetyNotice,
       actionStatus: response.pendingAction ? "pending" : null,
+      pendingAction: response.pendingAction,
     });
 
     return ok({ ...response, turnId });
