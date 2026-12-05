@@ -38,7 +38,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("health:write");
     if (!auth.ok) return auth.response;
     const body = (await request.json()) as Record<string, unknown>;
     const { data, error } = validateHealthInput(body);
@@ -46,9 +46,8 @@ export async function POST(request: Request) {
 
     const animal = await getAnimalByIdAsync(data.animalId, auth.context.farm.id);
     if (!animal) return notFound("Selected animal not found.");
-    if (!record) return notFound("Selected animal not found.");
-
     const record = await createHealthRecordAsync(data, auth.context.farm.id);
+    if (!record) return notFound("Selected animal not found.");
     return created({ record });
   } catch (err) {
     return serverError(err);
@@ -57,7 +56,7 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("health:delete");
     if (!auth.ok) return auth.response;
     const { searchParams } = new URL(request.url);
     const idParam = searchParams.get("id");
