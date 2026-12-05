@@ -66,7 +66,9 @@ The SQLite database is automatically initialized at `data/pashuvaani.db` on firs
 
 Local development stores animal photos under a farm-specific directory in `public/uploads`. Uploads are authenticated, validated against their actual file signatures, limited to 6 MB, and isolated by farm.
 
-Local filesystem uploads are disabled in production by default because serverless filesystems are not durable. Set `PASHUVAANI_ALLOW_LOCAL_UPLOADS=true` only on a self-hosted deployment with a persistent writable volume. A Netlify deployment must configure a persistent S3-compatible object-storage provider before enabling production photo uploads.
+Local filesystem uploads are disabled in production by default because serverless filesystems are not durable. Set `PASHUVAANI_ALLOW_LOCAL_UPLOADS=true` only on a self-hosted deployment with a persistent writable volume.
+
+For Netlify, configure an S3-compatible object store such as Cloudflare R2 or AWS S3 using `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and `S3_PUBLIC_BASE_URL`. The server signs uploads with AWS Signature V4 and returns the configured public object URL. Keep credentials server-side; never expose them through `NEXT_PUBLIC_*` variables. The provider bucket or CDN must be configured to serve the uploaded objects publicly (or be paired with a signed-download strategy before using private buckets).
 
 ### Production Build
 
