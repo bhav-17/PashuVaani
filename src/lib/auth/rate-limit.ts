@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { getAppDatabase } from "@/lib/db/async-database";
 import type { SqliteConnection } from "@/lib/db";
 
 export interface RateLimitResult {
@@ -99,7 +100,6 @@ export function rateLimitResponse(retryAfterSeconds: number): Response {
     }
   );
 }
-import { getAppDatabase } from "@/lib/db/async-database";
 
 export async function consumeAuthRateLimitAsync(
   key: string,
