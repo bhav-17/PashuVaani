@@ -17,7 +17,7 @@ export const runtime = "nodejs";
 async function buildFarmGlossary(focusAnimalId: number | undefined, farmId: string): Promise<{
   prompt: string;
   phrases: string[];
-} {
+}> {
   const animals = await listAnimalsAsync(undefined, farmId);
   const ordered = focusAnimalId
     ? [
