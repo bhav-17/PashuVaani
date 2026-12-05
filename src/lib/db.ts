@@ -18,6 +18,15 @@ export interface SqliteConnection {
 
 const SCHEMA_VERSION = 3;
 
+// Demo data is enabled by default only in non-production environments.
+// Production must opt in explicitly so a fresh deployment never invents a herd.
+function shouldSeedDemoData(): boolean {
+  const configured = process.env.PASHUVAANI_SEED_DEMO_DATA?.trim().toLowerCase();
+  if (configured === "true") return true;
+  if (configured === "false") return false;
+  return process.env.NODE_ENV !== "production";
+}
+
 const globalForDb = globalThis as unknown as {
   __pashuvaaniDb?: SqliteConnection;
   __pashuvaaniSchemaVersion?: number;
@@ -146,6 +155,7 @@ function initializeSchema(db: SqliteConnection) {
   if (!assistantColumns.some((column) => column.name === "pending_action_json")) {
     db.exec("ALTER TABLE assistant_turns ADD COLUMN pending_action_json TEXT");
   }
+  const seedDemoData = shouldSeedDemoData();
   const settingsCount = db
     .prepare("SELECT COUNT(*) as count FROM farm_settings")
     .get() as { count: number };
@@ -154,16 +164,20 @@ function initializeSchema(db: SqliteConnection) {
     db.prepare(
       `INSERT INTO farm_settings (id, farm_name, farmer_name, village_location, default_language, speech_enabled)
        VALUES (1, ?, ?, ?, 'en', 1)`
-    ).run("Narmada Homestead Dairy", "Kisan Parivar", "Anand, Gujarat");
+    ).run(
+      seedDemoData ? "Narmada Homestead Dairy" : "My Farm",
+      seedDemoData ? "Kisan Parivar" : "Farmer",
+      seedDemoData ? "Anand, Gujarat" : ""
+    );
   }
 
-  // Seed initial cow Gauri (COW-001, ID 1) only when the animals table is empty.
-  // Never fabricate milk or health statistics.
+  // Seed the demo animal only in development or when explicitly opted in.
+  // Production deployments must not create fictional animals or records.
   const animalCount = db
     .prepare("SELECT COUNT(*) as count FROM animals")
     .get() as { count: number };
 
-  if (animalCount.count === 0) {
+  if (seedDemoData && animalCount.count === 0) {
     db.prepare(
       `INSERT INTO animals (
         name, tag_number, species, breed, gender, age_months, weight_kg, photo_url, notes
