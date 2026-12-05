@@ -6,11 +6,11 @@ import {
   serverError,
 } from "@/lib/http";
 import {
-  deleteMilkRecord,
-  updateMilkRecord,
-} from "@/lib/repositories/farm-repository";
+  deleteMilkRecordAsync,
+  updateMilkRecordAsync,
+} from "@/lib/repositories/milk-repository";
 import { isValidISODate } from "@/lib/dates";
-import { requireFarmContext } from "@/lib/auth/guards";
+import { requireFarmPermission } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
@@ -19,7 +19,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("milk:write");
     if (!auth.ok) return auth.response;
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
@@ -50,7 +50,7 @@ export async function PATCH(
           : null
         : undefined;
 
-    const updated = updateMilkRecord(id, { quantityLitres, notes, recordDate }, auth.context.farm.id);
+    const updated = await updateMilkRecordAsync(id, { quantityLitres, notes, recordDate }, auth.context.farm.id);
     if (!updated) return notFound("Milk record not found.");
     return ok({ record: updated });
   } catch (err) {
@@ -63,12 +63,12 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("milk:write");
     if (!auth.ok) return auth.response;
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
     if (!id) return badRequest("Invalid milk record ID.");
-    const removed = deleteMilkRecord(id, auth.context.farm.id);
+    const removed = await deleteMilkRecordAsync(id, auth.context.farm.id);
     if (!removed) return notFound("Milk record not found.");
     return ok({ deleted: true });
   } catch (err) {
