@@ -6,12 +6,12 @@ import {
   parsePositiveInt,
   serverError,
 } from "@/lib/http";
+import { getAnimalProfileData } from "@/lib/repositories/farm-repository";
 import {
-  deleteAnimal,
-  getAnimalByTag,
-  getAnimalProfileData,
-  updateAnimal,
-} from "@/lib/repositories/farm-repository";
+  deleteAnimalAsync,
+  getAnimalByTagAsync,
+  updateAnimalAsync,
+} from "@/lib/repositories/animals-repository";
 import { validateAnimalInput } from "@/lib/validation";
 import { requireFarmContext } from "@/lib/auth/guards";
 
@@ -49,14 +49,14 @@ export async function PATCH(
     const { data, error } = validateAnimalInput(body);
     if (error || !data) return badRequest(error ?? "Invalid animal details.");
 
-    const existingTag = getAnimalByTag(data.tagNumber, auth.context.farm.id);
+    const existingTag = await getAnimalByTagAsync(data.tagNumber, auth.context.farm.id);
     if (existingTag && existingTag.id !== id) {
       return conflict(
         `Tag number ${data.tagNumber} is already assigned to ${existingTag.name}.`
       );
     }
 
-    const updated = updateAnimal(id, data, auth.context.farm.id);
+    const updated = await updateAnimalAsync(id, data, auth.context.farm.id);
     if (!updated) return notFound("Animal not found.");
     return ok({ animal: updated });
   } catch (err) {
@@ -74,7 +74,7 @@ export async function DELETE(
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
     if (!id) return badRequest("Invalid animal ID.");
-    const removed = deleteAnimal(id, auth.context.farm.id);
+    const removed = await deleteAnimalAsync(id, auth.context.farm.id);
     if (!removed) return notFound("Animal not found.");
     return ok({ deleted: true });
   } catch (err) {
