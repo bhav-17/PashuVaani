@@ -114,7 +114,7 @@ export async function recordDailyMilkAsync(
       "SELECT id FROM animals WHERE id = ? AND farm_id = ?",
       [input.animalId, farmId]
     );
-    if (!animal) return { status: "not_found", error: "Animal not found." };
+    if (!animal) return { status: "not_found" as const, error: "Animal not found." };
 
     const existingRow = await transaction.queryOne<MilkRow>(
       `${MILK_SELECT}
@@ -124,7 +124,7 @@ export async function recordDailyMilkAsync(
     );
 
     if (existingRow && !input.replaceExisting) {
-      return { status: "conflict", existing: mapMilk(existingRow) };
+      return { status: "conflict" as const, existing: mapMilk(existingRow) };
     }
 
     if (existingRow) {
@@ -139,7 +139,7 @@ export async function recordDailyMilkAsync(
         [existingRow.id, farmId]
       );
       if (!row) throw new Error("Updated milk record could not be loaded.");
-      return { status: "updated", record: mapMilk(row) };
+      return { status: "updated" as const, record: mapMilk(row) };
     }
 
     const inserted = await transaction.execute(
@@ -156,7 +156,7 @@ export async function recordDailyMilkAsync(
       [Number(inserted.lastInsertRowid), farmId]
     );
     if (!row) throw new Error("Created milk record could not be loaded.");
-    return { status: "created", record: mapMilk(row) };
+    return { status: "created" as const, record: mapMilk(row) };
   });
 }
 
