@@ -2,7 +2,9 @@ import {
   getActiveAiMode,
   getBestTranscriptionEngine,
 } from "@/lib/assistant/ai-provider";
-import { getDb } from "@/lib/db";
+import { getAppDatabase } from "@/lib/db/async-database";
+import { getDatabaseConfig } from "@/lib/db/config";
+import { requireFarmPermission } from "@/lib/auth/guards";
 import { ok, serverError } from "@/lib/http";
 
 export const runtime = "nodejs";
@@ -166,10 +168,13 @@ async function checkGemini(): Promise<ProviderCheck> {
 
 export async function GET() {
   try {
-    const db = getDb();
-    const row = db
-      .prepare("SELECT COUNT(*) as count FROM animals")
-      .get() as { count: number };
+    const auth = await requireFarmPermission("settings:read");
+    if (!auth.ok) return auth.response;
+    const config = getDatabaseConfig();
+    const row = await getAppDatabase().queryOne<{ count: number }>(
+      "SELECT COUNT(*) AS count FROM animals WHERE farm_id = ?",
+      [auth.context.farm.id]
+    );
 
     const [openai, gemini] = await Promise.all([checkOpenAi(), checkGemini()]);
 
@@ -198,10 +203,12 @@ export async function GET() {
         };
 
     return ok({
-      sqlite: {
+      database: {
         status: "connected",
-        animalsCount: row.count,
+        provider: config.provider,
+        animalsCount: Number(row?.count ?? 0),
       },
+      sqlite: config.provider === "sqlite" ? { status: "connected", animalsCount: Number(row?.count ?? 0) } : null,
       configuredMode: getActiveAiMode(),
       effectiveEngine,
       speechEngine: getBestTranscriptionEngine(),
