@@ -1,6 +1,6 @@
-import { getAppDatabase } from "@/lib/db/async-database";
-import { normalizeLanguageCode } from "@/lib/languages";
-import type { FarmSettings, LanguageCode } from "@/types/animal";
+import { getAppDatabase } from "../db/async-database.ts";
+import { normalizeLanguageCode } from "../languages.ts";
+import type { FarmSettings, LanguageCode } from "../../types/animal.ts";
 
 interface SettingsRow {
   farm_name: string;
