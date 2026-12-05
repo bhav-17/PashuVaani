@@ -196,10 +196,7 @@ export async function updateAnimalAsync(
     );
     if (!existing) return null;
 
-    const value = <K extends keyof AnimalInput>(
-      key: K,
-      column: string
-    ): AnimalInput[K] => {
+    const value = <K extends keyof AnimalInput>(key: K): AnimalInput[K] => {
       const mapped = mapAnimal(existing);
       const current = ({
         name: mapped.name,
@@ -217,16 +214,16 @@ export async function updateAnimalAsync(
     };
 
     const params = [
-      value("name", "name"),
-      value("tagNumber", "tag_number"),
-      value("species", "species"),
-      value("breed", "breed"),
-      value("gender", "gender"),
-      value("dateOfBirth", "date_of_birth"),
-      value("ageMonths", "age_months"),
-      value("weightKg", "weight_kg"),
-      value("photoUrl", "photo_url"),
-      value("notes", "notes"),
+      value("name"),
+      value("tagNumber"),
+      value("species"),
+      value("breed"),
+      value("gender"),
+      value("dateOfBirth"),
+      value("ageMonths"),
+      value("weightKg"),
+      value("photoUrl"),
+      value("notes"),
       id,
       farmId,
     ];
