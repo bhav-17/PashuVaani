@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getDb } from "@/lib/db";
 import { findUserForLogin } from "@/lib/auth/accounts";
 import { verifyPassword } from "@/lib/auth/password";
 import { createUserSession } from "@/lib/auth/session";
@@ -9,7 +10,7 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
-    const ipLimit = consumeAuthRateLimit(getAuthRateLimitKey(request, "login"), 30, 15 * 60 * 1000);
+    const ipLimit = consumeAuthRateLimit(getAuthRateLimitKey(request, "login"), 30, 15 * 60 * 1000, getDb());
     if (!ipLimit.allowed) return rateLimitResponse(ipLimit.retryAfterSeconds);
 
     const body = (await request.json().catch(() => null)) as
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
       return badRequest("Email and password are required.");
     }
 
-    const emailLimit = consumeAuthRateLimit(getAuthRateLimitKey(request, "login-email", email), 8, 15 * 60 * 1000);
+    const emailLimit = consumeAuthRateLimit(getAuthRateLimitKey(request, "login-email", email), 8, 15 * 60 * 1000, getDb());
     if (!emailLimit.allowed) return rateLimitResponse(emailLimit.retryAfterSeconds);
 
     const user = findUserForLogin(email);
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
       );
     }
 
-    clearAuthRateLimit(getAuthRateLimitKey(request, "login-email", email));
+    clearAuthRateLimit(getDb(), getAuthRateLimitKey(request, "login-email", email));
     await createUserSession(user.id, request.headers.get("user-agent"));
     return NextResponse.json({
       user: {
