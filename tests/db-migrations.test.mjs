@@ -66,19 +66,19 @@ test("creates the tenant foundation tables", () => {
 test("backfills existing V1 animals into the stable legacy farm", () => {
   const animal = db.prepare("SELECT id, name, farm_id FROM animals WHERE id = 7").get();
 
-  assert.deepEqual(animal, {
-    id: 7,
-    name: "Existing Cow",
-    farm_id: LEGACY_FARM_ID,
-  });
+  assert.equal(animal.id, 7);
+  assert.equal(animal.name, "Existing Cow");
+  assert.equal(animal.farm_id, LEGACY_FARM_ID);
 });
 
 test("copies legacy farm preferences without replacing the original settings", () => {
   const farm = db.prepare("SELECT name, location FROM farms WHERE id = ?").get(LEGACY_FARM_ID);
   const profile = db.prepare("SELECT farmer_name, default_language FROM farm_profiles WHERE farm_id = ?").get(LEGACY_FARM_ID);
 
-  assert.deepEqual(farm, { name: "Legacy Dairy", location: "Existing Village" });
-  assert.deepEqual(profile, { farmer_name: "Existing Farmer", default_language: "hi" });
+  assert.equal(farm.name, "Legacy Dairy");
+  assert.equal(farm.location, "Existing Village");
+  assert.equal(profile.farmer_name, "Existing Farmer");
+  assert.equal(profile.default_language, "hi");
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM animals").get()).count, 1);
 });
 
