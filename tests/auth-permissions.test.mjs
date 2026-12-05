@@ -57,3 +57,16 @@ test("role permission lists are immutable from the caller's perspective", () => 
   permissions.push("settings:write");
   assert.ok(!getFarmPermissions("worker").includes("settings:write"));
 });
+
+test("assistant write actions respect the member role", async () => {
+  const { canExecuteAssistantAction } = await import("../src/lib/auth/permissions.ts");
+  assert.equal(canExecuteAssistantAction("worker", "log_milk"), true);
+  assert.equal(canExecuteAssistantAction("worker", "create_reminder"), true);
+  assert.equal(canExecuteAssistantAction("worker", "log_health"), false);
+  assert.equal(canExecuteAssistantAction("vet", "log_health"), true);
+  assert.equal(canExecuteAssistantAction("vet", "log_milk"), false);
+  assert.equal(canExecuteAssistantAction("vet", "create_reminder"), false);
+  assert.equal(canExecuteAssistantAction("owner", "log_health"), true);
+  assert.equal(canExecuteAssistantAction("manager", "create_reminder"), true);
+  assert.equal(canExecuteAssistantAction("owner", "admin"), false);
+});
