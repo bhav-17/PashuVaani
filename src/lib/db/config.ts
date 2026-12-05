@@ -1,5 +1,5 @@
 import path from "node:path";
-import { getTursoConfig } from "./turso-http";
+import { getTursoConfig } from "./turso-http.ts";
 
 export type DatabaseProvider = "sqlite" | "turso";
 
