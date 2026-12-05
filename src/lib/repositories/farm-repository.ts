@@ -677,12 +677,16 @@ export function getPerAnimalMilkSummary(farmId?: string): PerAnimalMilkSummary[]
 export function listReminders(filters?: {
   animalId?: number;
   status?: "all" | "pending" | "overdue" | "today" | "upcoming" | "completed";
-}): Reminder[] {
+}, farmId?: string): Reminder[] {
   const db = getDb();
   const today = getTodayISO();
   const where: string[] = [];
   const params: unknown[] = [];
 
+  if (farmId) {
+    where.push("(r.farm_id = ? OR (r.farm_id IS NULL AND a.farm_id = ?))");
+    params.push(farmId, farmId);
+  }
   if (filters?.animalId) {
     where.push("r.animal_id = ?");
     params.push(filters.animalId);
@@ -726,14 +730,16 @@ export function listReminders(filters?: {
   return rows.map(mapReminder);
 }
 
-export function getReminderById(id: number): Reminder | null {
+export function getReminderById(id: number, farmId?: string): Reminder | null {
   const db = getDb();
   const row = db
     .prepare(
       `SELECT r.*, a.name as animal_name, a.tag_number as animal_tag, a.species as animal_species
-       FROM reminders r JOIN animals a ON a.id = r.animal_id WHERE r.id = ?`
+       FROM reminders r JOIN animals a ON a.id = r.animal_id
+       WHERE r.id = ?
+       ${farmId ? "AND (r.farm_id = ? OR (r.farm_id IS NULL AND a.farm_id = ?))" : ""}`
     )
-    .get(id) as ReminderRow | undefined;
+    .get(...(farmId ? [id, farmId, farmId] : [id])) as ReminderRow | undefined;
   return row ? mapReminder(row) : null;
 }
 
@@ -743,15 +749,15 @@ export function createReminder(input: {
   category: ReminderCategory;
   dueDate: string;
   notes: string | null;
-}): Reminder {
+}, farmId?: string): Reminder {
   const db = getDb();
   const res = db
     .prepare(
-      `INSERT INTO reminders (animal_id, title, category, due_date, notes, status)
-       VALUES (?, ?, ?, ?, ?, 'pending')`
+      `INSERT INTO reminders (animal_id, title, category, due_date, notes, status, farm_id)
+       VALUES (?, ?, ?, ?, ?, 'pending', ?)`
     )
-    .run(input.animalId, input.title, input.category, input.dueDate, input.notes);
-  return getReminderById(Number(res.lastInsertRowid))!;
+    .run(input.animalId, input.title, input.category, input.dueDate, input.notes, farmId ?? null);
+  return getReminderById(Number(res.lastInsertRowid), farmId)!;
 }
 
 export function updateReminder(
@@ -762,9 +768,10 @@ export function updateReminder(
     dueDate: string;
     notes: string | null;
     status: ReminderStatus;
-  }>
+  }>,
+  farmId?: string
 ): Reminder | null {
-  const existing = getReminderById(id);
+  const existing = getReminderById(id, farmId);
   if (!existing) return null;
   const db = getDb();
   const nextStatus = input.status ?? existing.status;
@@ -773,26 +780,28 @@ export function updateReminder(
       ? existing.completedAt ?? new Date().toISOString()
       : null;
 
-  db.prepare(
-    `UPDATE reminders
+  const sql = `UPDATE reminders
      SET title = ?, category = ?, due_date = ?, notes = ?, status = ?, completed_at = ?, updated_at = datetime('now')
-     WHERE id = ?`
-  ).run(
+     WHERE id = ?${farmId ? " AND (farm_id = ? OR (farm_id IS NULL AND EXISTS (SELECT 1 FROM animals a WHERE a.id = reminders.animal_id AND a.farm_id = ?)))" : ""}`;
+  const params: unknown[] = [
     input.title ?? existing.title,
     input.category ?? existing.category,
     input.dueDate ?? existing.dueDate,
     input.notes !== undefined ? input.notes : existing.notes,
     nextStatus,
     completedAt,
-    id
-  );
-  return getReminderById(id);
+    id,
+  ];
+  if (farmId) params.push(farmId, farmId);
+  db.prepare(sql).run(...params);
+  return getReminderById(id, farmId);
 }
 
-export function deleteReminder(id: number): boolean {
+export function deleteReminder(id: number, farmId?: string): boolean {
   const db = getDb();
-  const res = db.prepare("DELETE FROM reminders WHERE id = ?").run(id);
-  return res.changes > 0;
+  const sql = `DELETE FROM reminders WHERE id = ?${farmId ? " AND (farm_id = ? OR (farm_id IS NULL AND EXISTS (SELECT 1 FROM animals a WHERE a.id = reminders.animal_id AND a.farm_id = ?)))" : ""}`;
+  const result = db.prepare(sql).run(...(farmId ? [id, farmId, farmId] : [id]));
+  return result.changes > 0;
 }
 
 export function getTimelineEvents(options?: {
