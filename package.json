@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --experimental-default-type=module --test tests/*.test.mjs",
-    "db:migrate:turso": "node --experimental-strip-types --experimental-default-type=module scripts/migrate-turso.ts"
+    "db:migrate:turso": "node --experimental-strip-types --experimental-default-type=module scripts/migrate-turso.ts",
+    "db:backup:sqlite": "node --experimental-strip-types --experimental-default-type=module scripts/backup-sqlite.ts"
   },
   "dependencies": {
     "lucide-react": "^1.83.0",
