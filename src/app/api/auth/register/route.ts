@@ -1,12 +1,17 @@
 import { badRequest, conflict, created, serverError } from "@/lib/http";
+import { getDb } from "@/lib/db";
 import { createAccount } from "@/lib/auth/accounts";
 import { hashPassword } from "@/lib/auth/password";
 import { createUserSession } from "@/lib/auth/session";
+import { consumeAuthRateLimit, getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/rate-limit";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
+    const limit = consumeAuthRateLimit(getAuthRateLimitKey(request, "register"), 8, 60 * 60 * 1000, getDb());
+    if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
+
     const body = (await request.json().catch(() => null)) as
       | Record<string, unknown>
       | null;
