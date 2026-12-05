@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
+import { existsSync } from "node:fs";
 import { INITIAL_TURSO_SCHEMA } from "../src/lib/db/migrations/0001_initial_schema.ts";
 import { runTursoMigrations } from "../src/lib/db/migrations.ts";
 import { importSqliteToTurso } from "../src/lib/db/sqlite-to-turso.ts";
@@ -18,6 +19,9 @@ async function main() {
     process.env.PASHUVAANI_DB_PATH?.trim() ||
     "./data/pashuvaani.db"
   );
+  if (!existsSync(sourcePath)) {
+    throw new Error(`SQLite source database does not exist: ${sourcePath}`);
+  }
   const source = new DatabaseSync(sourcePath);
   try {
     const client = getTursoClient();
