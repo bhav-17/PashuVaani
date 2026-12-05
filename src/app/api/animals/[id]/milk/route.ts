@@ -7,14 +7,14 @@ import {
   parsePositiveInt,
   serverError,
 } from "@/lib/http";
-import { recordDailyMilk } from "@/lib/milk-service";
 import {
-  getAnimalById,
-  getDailyMilkTrend,
-  listMilkRecords,
-} from "@/lib/repositories/farm-repository";
+  getDailyMilkTrendAsync,
+  listMilkRecordsAsync,
+  recordDailyMilkAsync,
+} from "@/lib/repositories/milk-repository";
+import { getAnimalByIdAsync } from "@/lib/repositories/animals-repository";
 import { validateMilkInput } from "@/lib/validation";
-import { requireFarmContext } from "@/lib/auth/guards";
+import { requireFarmPermission } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
@@ -23,15 +23,15 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("milk:read");
     if (!auth.ok) return auth.response;
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
     if (!id) return badRequest("Invalid animal ID.");
-    const animal = getAnimalById(id, auth.context.farm.id);
+    const animal = await getAnimalByIdAsync(id, auth.context.farm.id);
     if (!animal) return notFound("Animal not found.");
-    const records = listMilkRecords({ animalId: id }, auth.context.farm.id);
-    const trend14Days = getDailyMilkTrend(14, id, auth.context.farm.id);
+    const records = await listMilkRecordsAsync({ animalId: id }, auth.context.farm.id);
+    const trend14Days = await getDailyMilkTrendAsync(14, id, auth.context.farm.id);
     return ok({ animal, records, trend14Days });
   } catch (err) {
     return serverError(err);
@@ -48,13 +48,13 @@ export async function POST(
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
     if (!id) return badRequest("Invalid animal ID.");
-    const animal = getAnimalById(id, auth.context.farm.id);
+    const animal = await getAnimalByIdAsync(id, auth.context.farm.id);
     if (!animal) return notFound("Animal not found.");
     const body = (await request.json()) as Record<string, unknown>;
     const { data, error } = validateMilkInput({ ...body, animalId: id });
     if (error || !data) return badRequest(error ?? "Invalid milk entry.");
 
-    const outcome = recordDailyMilk({ ...data, farmId: auth.context.farm.id });
+    const outcome = await recordDailyMilkAsync(data, auth.context.farm.id);
     if (outcome.status === "not_found") return notFound(outcome.error);
     if (outcome.status === "conflict") {
       return conflict(
