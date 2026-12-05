@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
 const db = new DatabaseSync(":memory:");
@@ -62,7 +63,8 @@ test("clears a successful login key and returns a retry header for blocked clien
   const key = "login:127.0.0.2:user@example.com";
   consumeAuthRateLimit(key, 1, 60_000, db, 30_000);
   clearAuthRateLimit(db, key);
-  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM auth_rate_limits").get()).count, 1);
+  const keyHash = createHash("sha256").update(key).digest("hex");
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM auth_rate_limits WHERE key_hash = ?").get(keyHash).count, 0);
 
   const response = rateLimitResponse(42);
   assert.equal(response.status, 429);
