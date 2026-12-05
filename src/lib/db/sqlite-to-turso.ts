@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
-import type { MigrationDatabase } from "./migrations.ts";
+import type { AsyncDatabase } from "./async-database.ts";
 import type { TursoValue } from "./turso-http.ts";
 
 export interface SqliteSource {
@@ -95,7 +95,7 @@ function sourceTableExists(source: SqliteSource, table: string): boolean {
 
 export async function importSqliteToTurso(
   source: SqliteSource,
-  target: MigrationDatabase,
+  target: AsyncDatabase,
   sourceId = "sqlite-to-turso-v1"
 ): Promise<SqliteImportResult> {
   await target.execute(
@@ -135,11 +135,10 @@ export async function importSqliteToTurso(
     const rows = source.prepare(`SELECT * FROM ${quoteIdentifier(table)}`).all() as Array<Record<string, unknown>>;
     const checksum = checksumRows(columns, rows);
 
-    const ledgerResult = await target.execute<ImportLedgerRow>(
+    const ledger = await target.queryOne<ImportLedgerRow>(
       "SELECT checksum, row_count FROM pashuvaani_data_imports WHERE source_id = ? AND table_name = ? LIMIT 1",
       [sourceId, table]
     );
-    const ledger = ledgerResult.rows[0];
     if (ledger) {
       if (ledger.checksum !== checksum || Number(ledger.row_count) !== rows.length) {
         throw new Error(
@@ -150,10 +149,10 @@ export async function importSqliteToTurso(
       continue;
     }
 
-    const countResult = await target.execute<{ count: number }>(
+    const countRow = await target.queryOne<{ count: number }>(
       `SELECT COUNT(*) AS count FROM ${quoteIdentifier(table)}`
     );
-    if (Number(countResult.rows[0]?.count ?? 0) > 0) {
+    if (Number(countRow?.count ?? 0) > 0) {
       throw new Error(
         `Target table '${table}' is not empty and has no import ledger. Use a fresh Turso database or reconcile it manually.`
       );
@@ -186,10 +185,10 @@ export async function importSqliteToTurso(
     imported.push({ table, rows: rows.length });
   }
 
-  const foreignKeyCheck = await target.execute(
+  const foreignKeyCheck = await target.queryAll(
     "PRAGMA foreign_key_check"
   );
-  if (foreignKeyCheck.rows.length) {
+  if (foreignKeyCheck.length) {
     throw new Error("Turso import completed with foreign-key violations. Do not switch the application to Turso.");
   }
 
