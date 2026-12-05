@@ -56,7 +56,7 @@ const { getDb, LEGACY_FARM_ID } = await import("../src/lib/db.ts");
 const db = getDb();
 
 test("creates the tenant foundation tables", () => {
-  const names = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map((row) => row.name);
+  const names = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()).map((row) => row.name);
   assert.ok(names.includes("users"));
   assert.ok(names.includes("farms"));
   assert.ok(names.includes("farm_members"));
@@ -64,9 +64,7 @@ test("creates the tenant foundation tables", () => {
 });
 
 test("backfills existing V1 animals into the stable legacy farm", () => {
-  const animal = db.prepare("SELECT id, name, farm_id FROM animals WHERE id = 7").get() as
-    | { id: number; name: string; farm_id: string }
-    | undefined;
+  const animal = db.prepare("SELECT id, name, farm_id FROM animals WHERE id = 7").get();
 
   assert.deepEqual(animal, {
     id: 7,
@@ -76,20 +74,16 @@ test("backfills existing V1 animals into the stable legacy farm", () => {
 });
 
 test("copies legacy farm preferences without replacing the original settings", () => {
-  const farm = db.prepare("SELECT name, location FROM farms WHERE id = ?").get(LEGACY_FARM_ID) as
-    | { name: string; location: string }
-    | undefined;
-  const profile = db.prepare("SELECT farmer_name, default_language FROM farm_profiles WHERE farm_id = ?").get(LEGACY_FARM_ID) as
-    | { farmer_name: string; default_language: string }
-    | undefined;
+  const farm = db.prepare("SELECT name, location FROM farms WHERE id = ?").get(LEGACY_FARM_ID);
+  const profile = db.prepare("SELECT farmer_name, default_language FROM farm_profiles WHERE farm_id = ?").get(LEGACY_FARM_ID);
 
   assert.deepEqual(farm, { name: "Legacy Dairy", location: "Existing Village" });
   assert.deepEqual(profile, { farmer_name: "Existing Farmer", default_language: "hi" });
-  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM animals").get() as { count: number }).count, 1);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM animals").get()).count, 1);
 });
 
 test("does not seed fictional animals in production", () => {
-  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM animals WHERE tag_number = 'COW-001'").get() as { count: number }).count, 0);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM animals WHERE tag_number = 'COW-001'").get()).count, 0);
 });
 
 test("leaves no broken foreign-key references after backfill", () => {
