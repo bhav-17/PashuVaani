@@ -1,14 +1,14 @@
 import { ok, serverError } from "@/lib/http";
-import { getDashboardData } from "@/lib/repositories/farm-repository";
-import { requireFarmContext } from "@/lib/auth/guards";
+import { getDashboardDataAsync } from "@/lib/repositories/farm-views-repository";
+import { requireFarmPermission } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
 export async function GET() {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("settings:read");
     if (!auth.ok) return auth.response;
-    return ok(getDashboardData(auth.context.farm.id));
+    return ok(await getDashboardDataAsync(auth.context.farm.id));
   } catch (err) {
     return serverError(err);
   }

@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { getAppDatabase } from "../db/async-database.ts";
 import { getDb } from "../db.ts";
 
 export const PASSWORD_RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
@@ -87,4 +88,66 @@ export function consumePasswordResetToken(
     db.exec("ROLLBACK");
     throw error;
   }
+}
+
+export async function createPasswordResetTokenAsync(
+  userId: string,
+  now = Date.now()
+): Promise<{ token: string; expiresAt: string }> {
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(now + PASSWORD_RESET_TOKEN_TTL_MS).toISOString();
+  await getAppDatabase().transaction(async (transaction) => {
+    await transaction.execute(
+      "DELETE FROM password_reset_tokens WHERE user_id = ? AND consumed_at IS NULL",
+      [userId]
+    );
+    await transaction.execute(
+      `INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at)
+       VALUES (?, ?, ?, ?)`,
+      [randomUUID(), userId, hashToken(token), expiresAt]
+    );
+  });
+  return { token, expiresAt };
+}
+
+export async function consumePasswordResetTokenAsync(
+  token: string,
+  passwordHash: string,
+  now = Date.now()
+): Promise<boolean> {
+  if (!token || token.length > 256 || !passwordHash) return false;
+  return getAppDatabase().transaction(async (transaction) => {
+    const row = await transaction.queryOne<{
+      id: string;
+      user_id: string;
+      expires_at: string;
+      consumed_at: string | null;
+    }>(
+      `SELECT id, user_id, expires_at, consumed_at
+       FROM password_reset_tokens WHERE token_hash = ? LIMIT 1`,
+      [hashToken(token)]
+    );
+    if (!row || row.consumed_at || Date.parse(row.expires_at) <= now) return false;
+
+    const user = await transaction.execute(
+      "UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?",
+      [passwordHash, row.user_id]
+    );
+    if (user.rowsAffected !== 1) return false;
+
+    const consumed = await transaction.execute(
+      `UPDATE password_reset_tokens
+       SET consumed_at = ?
+       WHERE id = ? AND consumed_at IS NULL AND expires_at > ?`,
+      [new Date(now).toISOString(), row.id, new Date(now).toISOString()]
+    );
+    if (consumed.rowsAffected !== 1) return false;
+
+    await transaction.execute("DELETE FROM user_sessions WHERE user_id = ?", [row.user_id]);
+    await transaction.execute(
+      "DELETE FROM password_reset_tokens WHERE user_id = ? AND id <> ? AND consumed_at IS NULL",
+      [row.user_id, row.id]
+    );
+    return true;
+  });
 }

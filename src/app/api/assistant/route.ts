@@ -9,11 +9,11 @@ import {
 } from "@/lib/assistant/engine";
 import { badRequest, ok, serverError } from "@/lib/http";
 import { normalizeLanguageCode } from "@/lib/languages";
+import { listAnimalsAsync } from "@/lib/repositories/animals-repository";
 import {
-  listAnimals,
-  saveAssistantTurn,
-  updateAssistantTurn,
-} from "@/lib/repositories/farm-repository";
+  saveAssistantTurnAsync,
+  updateAssistantTurnAsync,
+} from "@/lib/repositories/assistant-repository";
 import type { PendingAssistantAction } from "@/types/animal";
 import { requireFarmPermission } from "@/lib/auth/guards";
 import { canExecuteAssistantAction } from "@/lib/auth/permissions";
@@ -24,7 +24,7 @@ export async function GET() {
   try {
     const auth = await requireFarmPermission("assistant:use");
     if (!auth.ok) return auth.response;
-    const animals = listAnimals(undefined, auth.context.farm.id);
+    const animals = await listAnimalsAsync(undefined, auth.context.farm.id);
     return ok({
       aiMode: getActiveAiMode(),
       hdTranscriptionAvailable: isOpenAiTranscriptionAvailable(),
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     const language = normalizeLanguageCode(body.language);
 
     if (typeof body.discardTurnId === "number" && body.discardTurnId > 0) {
-      updateAssistantTurn(body.discardTurnId, { actionStatus: "discarded", pendingAction: null }, auth.context.farm.id);
+      await updateAssistantTurnAsync(body.discardTurnId, { actionStatus: "discarded", pendingAction: null }, auth.context.farm.id);
       return ok({ discarded: true });
     }
 
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
-      updateAssistantTurn(body.updatePendingTurnId, {
+      await updateAssistantTurnAsync(body.updatePendingTurnId, {
         actionStatus: "pending",
         pendingAction: body.pendingAction as PendingAssistantAction,
       }, auth.context.farm.id);
@@ -75,14 +75,14 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
-      const result = executeConfirmedAssistantAction({
+      const result = await executeConfirmedAssistantAction({
         action: body.confirmAction as PendingAssistantAction,
         language,
         replaceExisting: Boolean(body.replaceExisting),
         farmId: auth.context.farm.id,
       });
       if (typeof body.turnId === "number" && body.turnId > 0) {
-        updateAssistantTurn(body.turnId, {
+        await updateAssistantTurnAsync(body.turnId, {
           actionStatus: result.executed ? "confirmed" : "pending",
           reply: result.reply,
           facts: result.facts,
@@ -119,7 +119,7 @@ export async function POST(request: Request) {
       farmId: auth.context.farm.id,
     });
 
-    const turnId = saveAssistantTurn({
+    const turnId = await saveAssistantTurnAsync({
       animalId: response.matchedAnimal?.id ?? focusAnimalId ?? null,
       userText: message,
       cleanedTranscript: response.cleanedTranscript ?? null,

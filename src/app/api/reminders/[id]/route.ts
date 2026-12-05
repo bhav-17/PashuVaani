@@ -6,9 +6,9 @@ import {
   serverError,
 } from "@/lib/http";
 import {
-  deleteReminder,
-  updateReminder,
-} from "@/lib/repositories/farm-repository";
+  deleteReminderAsync,
+  updateReminderAsync,
+} from "@/lib/repositories/reminder-repository";
 import { isValidISODate } from "@/lib/dates";
 import { requireFarmPermission } from "@/lib/auth/guards";
 import {
@@ -64,7 +64,7 @@ export async function PATCH(
       patch.status = body.status;
     }
 
-    const updated = updateReminder(id, patch, auth.context.farm.id);
+    const updated = await updateReminderAsync(id, patch, auth.context.farm.id);
     if (!updated) return notFound("Reminder not found.");
     return ok({ reminder: updated });
   } catch (err) {
@@ -82,7 +82,7 @@ export async function DELETE(
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
     if (!id) return badRequest("Invalid reminder ID.");
-    const removed = deleteReminder(id, auth.context.farm.id);
+    const removed = await deleteReminderAsync(id, auth.context.farm.id);
     if (!removed) return notFound("Reminder not found.");
     return ok({ deleted: true });
   } catch (err) {
