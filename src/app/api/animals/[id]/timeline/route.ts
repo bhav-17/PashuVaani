@@ -9,6 +9,7 @@ import {
   getAnimalById,
   getTimelineEvents,
 } from "@/lib/repositories/farm-repository";
+import { requireFarmContext } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
