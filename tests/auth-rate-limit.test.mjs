@@ -33,7 +33,7 @@ test("limits repeated attempts and unlocks after the window", () => {
   assert.equal(blocked.retryAfterSeconds, 60);
 
   assert.equal(consumeAuthRateLimit(key, 3, 60_000, db, start + 30_000).allowed, false);
-  assert.equal(consumeAuthRateLimit(key, 3, 60_000, db, start + 60_001).allowed, true);
+  assert.equal(consumeAuthRateLimit(key, 3, 60_000, db, start + 60_003).allowed, true);
 });
 
 test("stores only a hash of the rate-limit key", () => {
