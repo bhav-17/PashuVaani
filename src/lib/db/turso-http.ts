@@ -100,17 +100,23 @@ export function getTursoConfig(
 }
 
 export class TursoHttpError extends Error {
-  constructor(message: string, readonly code?: string) {
+  readonly code?: string;
+
+  constructor(message: string, code?: string) {
     super(message);
     this.name = "TursoHttpError";
+    this.code = code;
   }
 }
 
 export class TursoHttpClient {
-  constructor(
-    private readonly config: TursoConfig,
-    private readonly fetcher: typeof fetch = fetch
-  ) {}
+  private readonly config: TursoConfig;
+  private readonly fetcher: typeof fetch;
+
+  constructor(config: TursoConfig, fetcher: typeof fetch = fetch) {
+    this.config = config;
+    this.fetcher = fetcher;
+  }
 
   private async pipeline(
     baton: string | null,
