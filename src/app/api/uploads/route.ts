@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { badRequest, created, serverError } from "@/lib/http";
 import { requireFarmContext } from "@/lib/auth/guards";
+import { getS3StorageConfig, uploadToS3CompatibleStorage } from "@/lib/storage/s3";
 
 export const runtime = "nodejs";
 
@@ -33,10 +34,11 @@ export async function POST(request: Request) {
     const auth = await requireFarmContext();
     if (!auth.ok) return auth.response;
 
+    const s3Config = getS3StorageConfig();
     const allowLocalUploads =
       process.env.NODE_ENV !== "production" ||
       process.env.PASHUVAANI_ALLOW_LOCAL_UPLOADS?.trim().toLowerCase() === "true";
-    if (!allowLocalUploads) {
+    if (!s3Config && !allowLocalUploads) {
       return Response.json(
         {
           error: "Persistent image storage is not configured for this deployment.",
@@ -69,6 +71,17 @@ export async function POST(request: Request) {
       .digest("hex")
       .slice(0, 32);
     const filename = `animal-${randomUUID()}${detected.extension}`;
+    const objectKey = `farms/${farmDirectory}/animals/${filename}`;
+
+    if (s3Config) {
+      const url = await uploadToS3CompatibleStorage({
+        key: objectKey,
+        body: bytes,
+        contentType: detected.mime,
+      });
+      return created({ url, storage: "s3-compatible" });
+    }
+
     const uploadsRoot = path.resolve(process.cwd(), "public", "uploads", farmDirectory);
     await mkdir(uploadsRoot, { recursive: true });
     await writeFile(path.join(uploadsRoot, filename), bytes, { flag: "wx" });
