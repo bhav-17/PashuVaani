@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  getAuthenticatedFarmContext,
+  getAuthenticatedFarmContextAsync,
   type AuthenticatedFarmContext,
 } from "@/lib/auth/session";
 import {
@@ -13,7 +13,7 @@ export type FarmContextResult =
   | { ok: false; response: NextResponse };
 
 export async function requireFarmContext(): Promise<FarmContextResult> {
-  const context = await getAuthenticatedFarmContext();
+  const context = await getAuthenticatedFarmContextAsync();
   if (!context) {
     return {
       ok: false,
