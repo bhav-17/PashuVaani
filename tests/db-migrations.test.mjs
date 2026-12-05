@@ -61,6 +61,14 @@ test("creates the tenant foundation tables", () => {
   assert.ok(names.includes("farms"));
   assert.ok(names.includes("farm_members"));
   assert.ok(names.includes("farm_profiles"));
+  assert.ok(names.includes("user_sessions"));
+  assert.ok(names.includes("password_reset_tokens"));
+});
+
+test("adds password storage to users without requiring an existing account", () => {
+  const columns = db.prepare("PRAGMA table_info(users)").all().map((column) => column.name);
+  assert.ok(columns.includes("password_hash"));
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM users").get()).count, 0);
 });
 
 test("backfills existing V1 animals into the stable legacy farm", () => {
