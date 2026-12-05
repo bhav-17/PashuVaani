@@ -16,7 +16,7 @@ export interface SqliteConnection {
   prepare(sql: string): SqliteStatement;
 }
 
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 export const LEGACY_FARM_ID = "legacy-farm";
 
