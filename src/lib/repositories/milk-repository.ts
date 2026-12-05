@@ -1,11 +1,11 @@
-import { getAppDatabase } from "@/lib/db/async-database";
-import { formatShortDate, getLastNDaysISO } from "@/lib/dates";
+import { getAppDatabase } from "../db/async-database.ts";
+import { formatShortDate, getLastNDaysISO } from "../dates.ts";
 import type {
   AnimalSpecies,
   DailyMilkPoint,
   MilkRecord,
   PerAnimalMilkSummary,
-} from "@/types/animal";
+} from "../../types/animal.ts";
 
 interface MilkRow {
   id: number;
