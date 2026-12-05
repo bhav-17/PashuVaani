@@ -20,7 +20,7 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("settings:write");
     if (!auth.ok) return auth.response;
     const body = (await request.json()) as Record<string, unknown>;
     const { data, error } = validateFarmSettingsInput(body);
