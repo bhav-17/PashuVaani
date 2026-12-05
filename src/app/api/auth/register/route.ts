@@ -4,7 +4,8 @@ import { createAccountAsync } from "@/lib/auth/async-accounts";
 import { hashPassword } from "@/lib/auth/password";
 import { createEmailVerificationTokenAsync } from "@/lib/auth/async-email-verification";
 import { sendTransactionalEmail } from "@/lib/email/resend";
-import { consumeAuthRateLimitAsync, getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/async-rate-limit";
+import { consumeAuthRateLimitAsync } from "@/lib/auth/async-rate-limit";
+import { getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/rate-limit";
 
 export const runtime = "nodejs";
 
