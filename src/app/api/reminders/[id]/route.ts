@@ -10,6 +10,7 @@ import {
   updateReminder,
 } from "@/lib/repositories/farm-repository";
 import { isValidISODate } from "@/lib/dates";
+import { requireFarmContext } from "@/lib/auth/guards";
 import {
   REMINDER_CATEGORIES,
   type ReminderCategory,
@@ -23,6 +24,8 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireFarmContext();
+    if (!auth.ok) return auth.response;
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
     if (!id) return badRequest("Invalid reminder ID.");
@@ -61,7 +64,7 @@ export async function PATCH(
       patch.status = body.status;
     }
 
-    const updated = updateReminder(id, patch);
+    const updated = updateReminder(id, patch, auth.context.farm.id);
     if (!updated) return notFound("Reminder not found.");
     return ok({ reminder: updated });
   } catch (err) {
@@ -74,10 +77,12 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireFarmContext();
+    if (!auth.ok) return auth.response;
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
     if (!id) return badRequest("Invalid reminder ID.");
-    const removed = deleteReminder(id);
+    const removed = deleteReminder(id, auth.context.farm.id);
     if (!removed) return notFound("Reminder not found.");
     return ok({ deleted: true });
   } catch (err) {
