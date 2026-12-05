@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { findUserForLoginAsync } from "@/lib/auth/async-accounts";
 import { createEmailVerificationTokenAsync } from "@/lib/auth/async-email-verification";
 import { sendTransactionalEmail } from "@/lib/email/resend";
-import { consumeAuthRateLimitAsync, getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/async-rate-limit";
+import { consumeAuthRateLimitAsync } from "@/lib/auth/async-rate-limit";
+import { getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/rate-limit";
 import { badRequest } from "@/lib/http";
 
 export const runtime = "nodejs";
