@@ -16,7 +16,7 @@ export interface SqliteConnection {
   prepare(sql: string): SqliteStatement;
 }
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 7;
 
 export const LEGACY_FARM_ID = "legacy-farm";
 
@@ -230,6 +230,59 @@ function initializeSchema(db: SqliteConnection) {
     throw error;
   }
 
+  // Authentication storage is separate from farm membership. Session secrets are
+  // stored only as SHA-256 hashes; the browser receives the opaque raw token.
+  const userColumns = db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>;
+  if (!userColumns.some((column) => column.name === 'password_hash')) {
+    db.exec('ALTER TABLE users ADD COLUMN password_hash TEXT');
+  }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS user_sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+      user_agent TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL,
+      consumed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id, expires_at);
+    CREATE INDEX IF NOT EXISTS idx_user_sessions_expiry ON user_sessions(expires_at);
+    CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset_tokens(user_id, expires_at);
+    CREATE INDEX IF NOT EXISTS idx_password_reset_expiry ON password_reset_tokens(expires_at);
+  `);
+
+  const sessionColumns = db.prepare("PRAGMA table_info(user_sessions)").all() as Array<{ name: string }>;
+  if (!sessionColumns.some((column) => column.name === "active_farm_id")) {
+    db.exec("ALTER TABLE user_sessions ADD COLUMN active_farm_id TEXT REFERENCES farms(id)");
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_user_sessions_active_farm ON user_sessions(active_farm_id)");
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS auth_rate_limits (
+      key_hash TEXT PRIMARY KEY,
+      window_started_at INTEGER NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      blocked_until INTEGER,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_blocked
+      ON auth_rate_limits(blocked_until);
+  `);
+
   // Additive migration for pending assistant actions in existing local databases.
   const assistantColumns = db
     .prepare("PRAGMA table_info(assistant_turns)")
@@ -262,8 +315,8 @@ function initializeSchema(db: SqliteConnection) {
   if (seedDemoData && animalCount.count === 0) {
     db.prepare(
       `INSERT INTO animals (
-        name, tag_number, species, breed, gender, age_months, weight_kg, photo_url, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        name, tag_number, species, breed, gender, age_months, weight_kg, photo_url, notes, farm_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       "Gauri",
       "COW-001",
@@ -273,7 +326,8 @@ function initializeSchema(db: SqliteConnection) {
       48,
       410,
       "/images/gauri-gir.jpg",
-      "Indigenous Gir dairy cow registered in the homestead herd."
+      "Indigenous Gir dairy cow registered in the homestead herd.",
+      LEGACY_FARM_ID
     );
   }
 }

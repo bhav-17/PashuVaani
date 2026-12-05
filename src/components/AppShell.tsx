@@ -2,9 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { BookOpen, Globe2, Mic, PawPrint } from "lucide-react";
+import { useEffect, useState } from "react";
 import { setAppLanguage, useAppLanguage, type AppLanguage } from "@/lib/app-language";
+import { FarmSwitcher } from "@/components/FarmSwitcher";
 
 const PRIMARY_NAV = [
   { href: "/", label: "Overview" },
@@ -20,8 +22,66 @@ function active(path: string, href: string) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  const router = useRouter();
   const voice = path === "/assistant" || path.startsWith("/assistant/");
+  const isAuthPage = path === "/login" || path === "/register";
   const { language, t } = useAppLanguage();
+  const [authStatus, setAuthStatus] = useState<"loading" | "authenticated" | "anonymous">("loading");
+  const [user, setUser] = useState<{ name: string; email: string } | null>(null);
+
+  useEffect(() => {
+    if (isAuthPage) return;
+    let active = true;
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Session check failed");
+        return (await response.json()) as {
+          user: { name: string; email: string } | null;
+        };
+      })
+      .then((result) => {
+        if (!active) return;
+        if (!result.user) {
+          setUser(null);
+          setAuthStatus("anonymous");
+          router.replace("/login");
+          return;
+        }
+        setUser(result.user);
+        setAuthStatus("authenticated");
+      })
+      .catch(() => {
+        if (!active) return;
+        setUser(null);
+        setAuthStatus("anonymous");
+        router.replace("/login");
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthPage, path, router]);
+
+  async function signOut() {
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      if (!response.ok) return;
+      setUser(null);
+      setAuthStatus("anonymous");
+      router.replace("/login");
+    } catch {
+      // Keep the current session UI intact if the sign-out request cannot reach the server.
+    }
+  }
+
+  if (!isAuthPage && authStatus !== "authenticated") {
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--bg-page)] px-6">
+        <p role="status" className="text-sm text-[var(--ink-secondary)]">
+          Checking your farmer session…
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-[100dvh] flex-col bg-[var(--bg-page)] text-[var(--ink-primary)]">
       <a href="#main-content" className="skip-link">Skip to main content</a>
@@ -40,6 +100,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </nav>
           <div className="hidden sm:flex shrink-0 items-center gap-3">
+            {user ? (
+              <div className="flex items-center gap-3">
+                <span className="max-w-32 truncate text-sm text-[var(--ink-secondary)]" title={user.email}>{user.name}</span>
+                <FarmSwitcher />
+                <button type="button" onClick={signOut} className="text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]">Sign out</button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 text-sm font-medium">
+                <Link href="/login" className="text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">Sign in</Link>
+                <Link href="/register" className="text-[var(--accent)] hover:underline">Create account</Link>
+              </div>
+            )}
             <label className="flex h-10 items-center gap-2 rounded-lg border border-[var(--border-control)] bg-[var(--surface)] px-3 text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)]">
               <Globe2 className="h-4 w-4" aria-hidden="true" /><span className="sr-only">Assistant language</span>
               <select aria-label="Assistant language" value={language} onChange={(event) => setAppLanguage(event.target.value as AppLanguage)} className="max-w-[112px] cursor-pointer bg-transparent text-sm font-medium text-[var(--ink-primary)] outline-none">

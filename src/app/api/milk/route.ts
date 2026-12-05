@@ -15,11 +15,14 @@ import {
 } from "@/lib/repositories/farm-repository";
 import { validateMilkInput } from "@/lib/validation";
 import { getTodayISO } from "@/lib/dates";
+import { requireFarmContext } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   try {
+    const auth = await requireFarmContext();
+    if (!auth.ok) return auth.response;
     const { searchParams } = new URL(request.url);
     const animalIdParam = searchParams.get("animalId");
     const animalId = animalIdParam
@@ -28,9 +31,9 @@ export async function GET(request: Request) {
     const daysParam = searchParams.get("days");
     const days = daysParam ? Math.min(90, Math.max(7, Number(daysParam) || 14)) : 14;
 
-    const records = listMilkRecords({ animalId });
-    const trend = getDailyMilkTrend(days, animalId);
-    const perAnimal = getPerAnimalMilkSummary();
+    const records = listMilkRecords({ animalId }, auth.context.farm.id);
+    const trend = getDailyMilkTrend(days, animalId, auth.context.farm.id);
+    const perAnimal = getPerAnimalMilkSummary(auth.context.farm.id);
     const today = getTodayISO();
 
     const todayTotal =
@@ -69,11 +72,13 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireFarmContext();
+    if (!auth.ok) return auth.response;
     const body = (await request.json()) as Record<string, unknown>;
     const { data, error } = validateMilkInput(body);
     if (error || !data) return badRequest(error ?? "Invalid milk entry.");
 
-    const outcome = recordDailyMilk(data);
+    const outcome = recordDailyMilk({ ...data, farmId: auth.context.farm.id });
     if (outcome.status === "not_found") return notFound(outcome.error);
     if (outcome.status === "conflict") {
       return conflict(
