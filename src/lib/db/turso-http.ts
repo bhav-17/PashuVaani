@@ -39,7 +39,7 @@ interface HranaPipelineResponse {
   base_url?: string | null;
   results: Array<
     | { type: "ok"; response: { type: "execute"; result: HranaStmtResult } }
-    | { type: "ok"; response: { type: string } }
+    | { type: "ok"; response: { type: "close" | "batch" | "sequence" | "describe" | "store_sql" | "close_sql" } }
     | { type: "error"; error: { message?: string; code?: string } }
   >;
 }
