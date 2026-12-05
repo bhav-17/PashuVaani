@@ -45,7 +45,7 @@ export async function POST(request: Request) {
         { existingAnimalId: duplicate.id }
       );
     }
-    const animal = createAnimal(data, auth.context.farm.id);
+    const animal = await createAnimalAsync(data, auth.context.farm.id);
     return created({ animal });
   } catch (err) {
     return serverError(err);
