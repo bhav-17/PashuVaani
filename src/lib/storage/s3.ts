@@ -123,7 +123,7 @@ export async function uploadToS3CompatibleStorage(params: {
       "x-amz-content-sha256": payloadHash,
       "x-amz-date": amzDate,
     },
-    body: params.body,
+    body: new Uint8Array(params.body),
     signal: AbortSignal.timeout(20_000),
   });
 
