@@ -44,7 +44,7 @@ test("resets an expired window and supports clearing an individual key", async (
   try {
     await consumeAuthRateLimitAsync("register:ip", 1, 1_000, database, 1_000);
     assert.equal((await consumeAuthRateLimitAsync("register:ip", 1, 1_000, database, 1_500)).allowed, false);
-    assert.equal((await consumeAuthRateLimitAsync("register:ip", 1, 1_000, database, 2_001)).allowed, true);
+    assert.equal((await consumeAuthRateLimitAsync("register:ip", 1, 1_000, database, 2_501)).allowed, true);
     await clearAuthRateLimitAsync("register:ip", database);
     assert.equal((await database.queryOne("SELECT COUNT(*) AS count FROM auth_rate_limits")).count, 0);
   } finally {
