@@ -164,7 +164,7 @@ To prepare a Turso database after creating it in the Turso dashboard:
 3. Set `TURSO_AUTH_TOKEN` to a database-scoped token.
 4. Run `npm run db:migrate:turso` to apply the versioned baseline schema.
 
-The current application routes still use synchronous SQLite repositories. **Do not set the provider to Turso for a live app yet.** The following commands prepare and validate a data migration, but the runtime repository conversion is still in progress.
+Authentication/session flows, animal CRUD/profile, and farm settings now use the provider-neutral async database adapter. Milk, health, reminders, dashboard, voice-assistant, upload, and remaining data paths still include synchronous SQLite repositories. **Do not set the provider to Turso for a live app yet.** The following commands prepare and validate a data migration, but the runtime repository conversion is still in progress.
 
 #### Safe SQLite-to-Turso migration preparation
 
