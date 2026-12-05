@@ -3,7 +3,7 @@ import { findUserForLoginAsync } from "@/lib/auth/async-accounts";
 import { verifyPassword } from "@/lib/auth/password";
 import { createUserSession } from "@/lib/auth/session";
 import { badRequest, serverError } from "@/lib/http";
-import { clearAuthRateLimitAsync, consumeAuthRateLimitAsync, getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/rate-limit";
+import { clearAuthRateLimitAsync, consumeAuthRateLimitAsync, getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/async-rate-limit";
 
 export const runtime = "nodejs";
 
