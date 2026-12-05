@@ -137,13 +137,6 @@ export class TursoHttpClient {
       if (!Array.isArray(payload.results)) {
         throw new TursoHttpError("Turso returned an invalid pipeline response.");
       }
-      const streamError = payload.results.find((result) => result.type === "error");
-      if (streamError?.type === "error") {
-        throw new TursoHttpError(
-          streamError.error.message ?? "Turso could not execute the SQL statement.",
-          streamError.error.code
-        );
-      }
       return {
         response: payload,
         baseUrl: payload.base_url ? normalizeBaseUrl(payload.base_url) : baseUrl,
@@ -164,6 +157,9 @@ export class TursoHttpClient {
     const { response } = await this.pipeline(null, [statement, { type: "close" }]);
     const result = response.results[0];
     if (!result || result.type !== "ok" || result.response.type !== "execute") {
+      if (result?.type === "error") {
+        throw new TursoHttpError(result.error.message ?? "Turso could not execute the SQL statement.", result.error.code);
+      }
       throw new TursoHttpError("Turso did not return a statement result.");
     }
     return this.mapResult<Row>(result.response.result);
@@ -182,6 +178,10 @@ export class TursoHttpClient {
     ]);
     baton = begin.response.baton;
     baseUrl = begin.baseUrl;
+    const beginResult = begin.response.results[0];
+    if (beginResult?.type === "error") {
+      throw new TursoHttpError(beginResult.error.message ?? "Turso could not begin a transaction.", beginResult.error.code);
+    }
     if (!baton) throw new TursoHttpError("Turso did not keep the transaction stream open.");
 
     const tx = {
@@ -197,6 +197,9 @@ export class TursoHttpClient {
         baseUrl = result.baseUrl;
         const item = result.response.results[0];
         if (!item || item.type !== "ok" || item.response.type !== "execute") {
+          if (item?.type === "error") {
+            throw new TursoHttpError(item.error.message ?? "Turso could not execute the transaction statement.", item.error.code);
+          }
           throw new TursoHttpError("Turso did not return a transaction statement result.");
         }
         return this.mapResult<Row>(item.response.result);
