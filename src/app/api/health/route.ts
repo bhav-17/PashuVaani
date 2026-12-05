@@ -1,19 +1,17 @@
 import { getActiveAiMode } from "@/lib/assistant/ai-provider";
-import { getDb } from "@/lib/db";
+import { getAppDatabase } from "@/lib/db/async-database";
+import { getDatabaseConfig } from "@/lib/db/config";
 import { ok, serverError } from "@/lib/http";
 
 export const runtime = "nodejs";
 
 export async function GET() {
   try {
-    const db = getDb();
-    const row = db
-      .prepare("SELECT COUNT(*) as count FROM animals")
-      .get() as { count: number };
+    const config = getDatabaseConfig();
+    await getAppDatabase().queryOne<{ ready: number }>("SELECT 1 AS ready");
     return ok({
       status: "ok",
-      database: "sqlite",
-      animalsCount: row.count,
+      database: config.provider,
       aiMode: getActiveAiMode(),
     });
   } catch (err) {
