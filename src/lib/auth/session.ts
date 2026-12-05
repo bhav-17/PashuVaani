@@ -184,3 +184,25 @@ export async function getAuthenticatedFarmContext(): Promise<AuthenticatedFarmCo
     },
   };
 }
+
+export async function setActiveFarmForCurrentSession(farmId: string): Promise<boolean> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!token) return false;
+
+  const result = getDb()
+    .prepare(
+      `UPDATE user_sessions
+       SET active_farm_id = ?, last_seen_at = datetime('now')
+       WHERE token_hash = ?
+         AND expires_at > ?
+         AND EXISTS (
+           SELECT 1 FROM farm_members
+           WHERE farm_members.user_id = user_sessions.user_id
+             AND farm_members.farm_id = ?
+         )`
+    )
+    .run(farmId, hashSessionToken(token), new Date().toISOString(), farmId);
+
+  return result.changes > 0;
+}
