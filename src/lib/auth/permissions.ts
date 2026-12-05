@@ -54,5 +54,5 @@ export function hasFarmPermission(
 }
 
 export function getFarmPermissions(role: FarmRole): readonly FarmPermission[] {
-  return ROLE_PERMISSIONS[role] ?? [];
+  return [...(ROLE_PERMISSIONS[role] ?? [])];
 }
