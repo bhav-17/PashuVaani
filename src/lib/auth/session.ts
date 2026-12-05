@@ -1,0 +1,110 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
+import { getDb } from "@/lib/db";
+
+export const SESSION_COOKIE_NAME = "pashuvaani_session";
+export const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+
+export interface AuthenticatedUser {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+}
+
+interface SessionUserRow {
+  id: string;
+  name: string;
+  email: string;
+  email_verified: number;
+  session_id: string;
+}
+
+function hashSessionToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export async function createUserSession(
+  userId: string,
+  userAgent?: string | null
+): Promise<string> {
+  const db = getDb();
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + SESSION_DURATION_MS).toISOString();
+
+  db.prepare("DELETE FROM user_sessions WHERE expires_at <= ?").run(
+    new Date().toISOString()
+  );
+  db.prepare("DELETE FROM password_reset_tokens WHERE expires_at <= ?").run(
+    new Date().toISOString()
+  );
+  db.prepare(
+    `INSERT INTO user_sessions (id, user_id, token_hash, expires_at, user_agent)
+     VALUES (?, ?, ?, ?, ?)`
+  ).run(
+    randomUUID(),
+    userId,
+    hashSessionToken(token),
+    expiresAt,
+    userAgent?.slice(0, 512) ?? null
+  );
+
+  const cookieStore = await cookies();
+  cookieStore.set(SESSION_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    expires: new Date(expiresAt),
+  });
+
+  return expiresAt;
+}
+
+export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!token) return null;
+
+  const db = getDb();
+  const row = db
+    .prepare(
+      `SELECT u.id, u.name, u.email, u.email_verified, s.id AS session_id
+       FROM user_sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ? AND s.expires_at > ?
+       LIMIT 1`
+    )
+    .get(hashSessionToken(token), new Date().toISOString()) as
+    | SessionUserRow
+    | undefined;
+
+  if (!row) {
+    cookieStore.delete(SESSION_COOKIE_NAME);
+    return null;
+  }
+
+  db.prepare("UPDATE user_sessions SET last_seen_at = datetime('now') WHERE id = ?").run(
+    row.session_id
+  );
+
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    emailVerified: Boolean(row.email_verified),
+  };
+}
+
+export async function destroyUserSession(): Promise<void> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+
+  if (token) {
+    getDb()
+      .prepare("DELETE FROM user_sessions WHERE token_hash = ?")
+      .run(hashSessionToken(token));
+  }
+
+  cookieStore.delete(SESSION_COOKIE_NAME);
+}
