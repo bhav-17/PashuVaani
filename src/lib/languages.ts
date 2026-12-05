@@ -1,7 +1,7 @@
 import {
   SUPPORTED_LANGUAGE_CODES,
   type LanguageCode,
-} from "@/types/animal";
+} from "../types/animal.ts";
 
 export interface LanguageConfig {
   code: LanguageCode;
