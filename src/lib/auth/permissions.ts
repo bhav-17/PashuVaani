@@ -58,3 +58,19 @@ export function hasFarmPermission(
 export function getFarmPermissions(role: FarmRole): readonly FarmPermission[] {
   return [...(ROLE_PERMISSIONS[role] ?? [])];
 }
+
+export function canExecuteAssistantAction(
+  role: FarmRole,
+  actionType: unknown
+): boolean {
+  const permission: FarmPermission | null =
+    actionType === "log_health"
+      ? "health:write"
+      : actionType === "log_milk"
+        ? "milk:write"
+        : actionType === "create_reminder"
+          ? "reminders:write"
+          : null;
+
+  return permission !== null && hasFarmPermission(role, permission);
+}
