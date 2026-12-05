@@ -153,6 +153,19 @@ SQLite data is persisted in the named Docker volume `pashuvaani_data` mounted at
 - The assistant includes dates with retrieved entries and does not substitute today's records when a requested range is empty.
 - Date-range retrieval is based on records saved in this SQLite database; it cannot recover events that were never logged.
 
+### Migrating an existing SQLite farm to Turso
+
+Back up the SQLite database before starting. The importer reads the source database and never deletes or modifies it. The Turso target must be a fresh database; the import refuses to overwrite pre-existing application rows.
+
+1. Keep the application on SQLite and create a verified backup of `data/pashuvaani.db`.
+2. Create a Turso database and token. Set `PASHUVAANI_DATABASE_PROVIDER=turso`, `TURSO_DATABASE_URL`, and `TURSO_AUTH_TOKEN`.
+3. Set `PASHUVAANI_SQLITE_SOURCE_PATH` to the backed-up SQLite file (or use `PASHUVAANI_DB_PATH`).
+4. Run `npm run db:migrate:sqlite-to-turso`. The command applies the versioned schema, imports tables in foreign-key order, records per-table checksums, and verifies foreign keys.
+5. Re-run the command if interrupted. Completed tables are checksum-verified and skipped; changed source tables are rejected.
+6. Verify the migrated farm, animal, milk, health, reminder, user, and session counts before directing application traffic to Turso.
+
+The importer requires `farm_id` on all tenant-owned source tables. Run the current V2 SQLite migrations first if the source database is still on the V1 schema. Keep the SQLite backup unchanged until the production cutover has been validated and backed up again.
+
 ### Turso / libSQL (migration in progress)
 
 The application currently defaults to local SQLite. The Turso HTTP client and schema migration command are being introduced before the application data repositories are converted to asynchronous queries. **Do not set the provider to Turso for a live app yet.**
