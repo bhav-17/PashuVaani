@@ -1,9 +1,13 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { cookies } from "next/headers";
 import { getDb } from "../db.ts";
 import { getAppDatabase } from "../db/async-database.ts";
 
-export const SESSION_COOKIE_NAME = "pashuvaani_session";
+export async function getCookieStore() {
+  const { cookies } = await import("next/headers");
+  return cookies();
+}
+
+const SESSION_COOKIE_NAME = "pashuvaani_session";
 export const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 
 export interface AuthenticatedUser {
@@ -65,7 +69,7 @@ export async function createUserSession(
     membership?.farm_id ?? null
   );
 
-  const cookieStore = await cookies();
+  const cookieStore = await getCookieStore();
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     secure:
@@ -80,7 +84,7 @@ export async function createUserSession(
 }
 
 export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> {
-  const cookieStore = await cookies();
+  const cookieStore = await getCookieStore();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
 
@@ -115,7 +119,7 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
 }
 
 export async function destroyUserSession(): Promise<void> {
-  const cookieStore = await cookies();
+  const cookieStore = await getCookieStore();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
   if (token) {
@@ -128,7 +132,7 @@ export async function destroyUserSession(): Promise<void> {
 }
 
 export async function getAuthenticatedFarmContext(): Promise<AuthenticatedFarmContext | null> {
-  const cookieStore = await cookies();
+  const cookieStore = await getCookieStore();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
 
@@ -189,7 +193,7 @@ export async function getAuthenticatedFarmContext(): Promise<AuthenticatedFarmCo
 }
 
 export async function setActiveFarmForCurrentSession(farmId: string): Promise<boolean> {
-  const cookieStore = await cookies();
+  const cookieStore = await getCookieStore();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return false;
 
@@ -357,7 +361,7 @@ export async function createUserSessionAsync(
   userAgent?: string | null
 ): Promise<string> {
   const record = await createUserSessionRecordAsync(userId, userAgent);
-  const cookieStore = await cookies();
+  const cookieStore = await getCookieStore();
   cookieStore.set(SESSION_COOKIE_NAME, record.token, {
     httpOnly: true,
     secure:
@@ -371,7 +375,7 @@ export async function createUserSessionAsync(
 }
 
 export async function getAuthenticatedUserAsync(): Promise<AuthenticatedUser | null> {
-  const cookieStore = await cookies();
+  const cookieStore = await getCookieStore();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
   const user = await getAuthenticatedUserByTokenAsync(token);
@@ -380,7 +384,7 @@ export async function getAuthenticatedUserAsync(): Promise<AuthenticatedUser | n
 }
 
 export async function getAuthenticatedFarmContextAsync(): Promise<AuthenticatedFarmContext | null> {
-  const cookieStore = await cookies();
+  const cookieStore = await getCookieStore();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
   const context = await getAuthenticatedFarmContextByTokenAsync(token);
@@ -389,14 +393,14 @@ export async function getAuthenticatedFarmContextAsync(): Promise<AuthenticatedF
 }
 
 export async function destroyUserSessionAsync(): Promise<void> {
-  const cookieStore = await cookies();
+  const cookieStore = await getCookieStore();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (token) await destroySessionForTokenAsync(token);
   cookieStore.delete(SESSION_COOKIE_NAME);
 }
 
 export async function setActiveFarmForCurrentSessionAsync(farmId: string): Promise<boolean> {
-  const cookieStore = await cookies();
+  const cookieStore = await getCookieStore();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return false;
   return setActiveFarmForTokenAsync(token, farmId);
