@@ -8,7 +8,7 @@ export interface TursoConfig {
   requestTimeoutMs: number;
 }
 
-export interface TursoQueryResult<Row extends Record<string, unknown> = Record<string, unknown>> {
+export interface TursoQueryResult<Row extends object = Record<string, unknown>> {
   rows: Row[];
   columns: string[];
   rowsAffected: number;
@@ -152,7 +152,7 @@ export class TursoHttpClient {
     }
   }
 
-  async execute<Row extends Record<string, unknown> = Record<string, unknown>>(
+  async execute<Row extends object = Record<string, unknown>>(
     sql: string,
     args: TursoValue[] = []
   ): Promise<TursoQueryResult<Row>> {
@@ -172,7 +172,7 @@ export class TursoHttpClient {
   }
 
   async transaction<T>(work: (transaction: {
-    execute: <Row extends Record<string, unknown> = Record<string, unknown>>(
+    execute: <Row extends object = Record<string, unknown>>(
       sql: string,
       args?: TursoValue[]
     ) => Promise<TursoQueryResult<Row>>;
@@ -191,7 +191,7 @@ export class TursoHttpClient {
     if (!baton) throw new TursoHttpError("Turso did not keep the transaction stream open.");
 
     const tx = {
-      execute: async <Row extends Record<string, unknown> = Record<string, unknown>>(
+      execute: async <Row extends object = Record<string, unknown>>(
         sql: string,
         args: TursoValue[] = []
       ) => {
@@ -236,7 +236,7 @@ export class TursoHttpClient {
     }
   }
 
-  private mapResult<Row extends Record<string, unknown>>(
+  private mapResult<Row extends object>(
     result: HranaStmtResult
   ): TursoQueryResult<Row> {
     const columns = (result.cols ?? []).map((column) => column.name);
@@ -245,7 +245,7 @@ export class TursoHttpClient {
       values.forEach((value, index) => {
         row[columns[index] ?? String(index)] = fromHranaValue(value);
       });
-      return row as Row;
+      return row as unknown as Row;
     });
     return {
       rows,
