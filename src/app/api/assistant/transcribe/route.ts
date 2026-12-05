@@ -177,7 +177,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("assistant:use");
     if (!auth.ok) return auth.response;
     const formData = await request.formData();
     const audio = formData.get("audio");
