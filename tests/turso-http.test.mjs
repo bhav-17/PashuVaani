@@ -150,3 +150,36 @@ test("surfaces HTTP and Hrana statement errors", async () => {
   }));
   await assert.rejects(() => sqlClient.execute("SELECT * FROM missing"), /no such table/);
 });
+
+test("rolls back using the latest baton when a statement fails", async () => {
+  const calls = [];
+  let index = 0;
+  const client = new TursoHttpClient(config, async (_url, init) => {
+    const request = JSON.parse(init.body);
+    calls.push(request);
+    index += 1;
+    if (index === 1) {
+      return response({ baton: "baton-after-begin", results: [{ type: "ok", response: { type: "execute", result: {} } }] });
+    }
+    if (index === 2) {
+      return response({ baton: "baton-after-error", results: [{ type: "error", error: { message: "constraint failed" } }] });
+    }
+    return response({
+      baton: null,
+      results: [
+        { type: "ok", response: { type: "execute", result: {} } },
+        { type: "ok", response: { type: "close" } },
+      ],
+    });
+  });
+
+  await assert.rejects(
+    () => client.transaction(async (tx) => {
+      await tx.execute("INSERT INTO animals (tag_number) VALUES (?)", ["DUPLICATE"]);
+    }),
+    /constraint failed/
+  );
+  assert.equal(calls[2].baton, "baton-after-error");
+  assert.equal(calls[2].requests[0].stmt.sql, "ROLLBACK");
+  assert.equal(calls[2].requests[1].type, "close");
+});
