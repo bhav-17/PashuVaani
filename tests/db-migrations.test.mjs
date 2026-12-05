@@ -64,6 +64,7 @@ test("creates the tenant foundation tables", () => {
   assert.ok(names.includes("user_sessions"));
   assert.ok(names.includes("password_reset_tokens"));
   assert.ok(names.includes("email_verification_tokens"));
+  assert.ok(names.includes("farm_audit_logs"));
 });
 
 test("adds password storage to users without requiring an existing account", () => {
@@ -81,6 +82,19 @@ test("creates expiring, single-use email verification token storage", () => {
 
   const foreignKeys = db.prepare("PRAGMA foreign_key_list(email_verification_tokens)").all();
   assert.ok(foreignKeys.some((key) => key.table === "users" && key.from === "user_id"));
+});
+
+test("creates farm-scoped audit log storage with actor retention semantics", () => {
+  const columns = db.prepare("PRAGMA table_info(farm_audit_logs)").all().map((column) => column.name);
+  assert.ok(columns.includes("farm_id"));
+  assert.ok(columns.includes("actor_user_id"));
+  assert.ok(columns.includes("action"));
+  assert.ok(columns.includes("entity_type"));
+  assert.ok(columns.includes("metadata_json"));
+
+  const foreignKeys = db.prepare("PRAGMA foreign_key_list(farm_audit_logs)").all();
+  assert.ok(foreignKeys.some((key) => key.table === "farms" && key.from === "farm_id" && key.on_delete === "CASCADE"));
+  assert.ok(foreignKeys.some((key) => key.table === "users" && key.from === "actor_user_id" && key.on_delete === "SET NULL"));
 });
 
 test("stores an active farm reference on each user session", () => {
