@@ -205,11 +205,16 @@ export function updateFarmSettings(input: {
 export function listAnimals(filters?: {
   search?: string;
   species?: string;
-}): AnimalWithSummary[] {
+}, farmId?: string): AnimalWithSummary[] {
   const db = getDb();
   const today = getTodayISO();
   const where: string[] = [];
   const params: unknown[] = [];
+
+  if (farmId) {
+    where.push("a.farm_id = ?");
+    params.push(farmId);
+  }
 
   if (filters?.species && filters.species !== "All") {
     where.push("a.species = ?");
@@ -280,19 +285,19 @@ export function listAnimals(filters?: {
   });
 }
 
-export function getAnimalById(id: number): Animal | null {
+export function getAnimalById(id: number, farmId?: string): Animal | null {
   const db = getDb();
-  const row = db
-    .prepare("SELECT * FROM animals WHERE id = ?")
-    .get(id) as AnimalRow | undefined;
+  const row = farmId
+    ? (db.prepare("SELECT * FROM animals WHERE id = ? AND farm_id = ?").get(id, farmId) as AnimalRow | undefined)
+    : (db.prepare("SELECT * FROM animals WHERE id = ?").get(id) as AnimalRow | undefined);
   return row ? mapAnimal(row) : null;
 }
 
-export function getAnimalByTag(tagNumber: string): Animal | null {
+export function getAnimalByTag(tagNumber: string, farmId?: string): Animal | null {
   const db = getDb();
-  const row = db
-    .prepare("SELECT * FROM animals WHERE LOWER(tag_number) = LOWER(?)")
-    .get(tagNumber) as AnimalRow | undefined;
+  const row = farmId
+    ? (db.prepare("SELECT * FROM animals WHERE LOWER(tag_number) = LOWER(?) AND farm_id = ?").get(tagNumber, farmId) as AnimalRow | undefined)
+    : (db.prepare("SELECT * FROM animals WHERE LOWER(tag_number) = LOWER(?)").get(tagNumber) as AnimalRow | undefined);
   return row ? mapAnimal(row) : null;
 }
 
@@ -307,13 +312,13 @@ export function createAnimal(input: {
   weightKg: number | null;
   photoUrl: string | null;
   notes: string | null;
-}): Animal {
+}, farmId?: string): Animal {
   const db = getDb();
   const result = db
     .prepare(
       `INSERT INTO animals (
-        name, tag_number, species, breed, gender, date_of_birth, age_months, weight_kg, photo_url, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        name, tag_number, species, breed, gender, date_of_birth, age_months, weight_kg, photo_url, notes, farm_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.name,
@@ -325,9 +330,10 @@ export function createAnimal(input: {
       input.ageMonths,
       input.weightKg,
       input.photoUrl,
-      input.notes
+      input.notes,
+      farmId ?? null
     );
-  return getAnimalById(Number(result.lastInsertRowid))!;
+  return getAnimalById(Number(result.lastInsertRowid), farmId)!;
 }
 
 export function updateAnimal(
@@ -343,18 +349,18 @@ export function updateAnimal(
     weightKg: number | null;
     photoUrl: string | null;
     notes: string | null;
-  }>
+  }>,
+  farmId?: string
 ): Animal | null {
-  const existing = getAnimalById(id);
+  const existing = getAnimalById(id, farmId);
   if (!existing) return null;
   const db = getDb();
-  db.prepare(
-    `UPDATE animals
+  const sql = `UPDATE animals
      SET name = ?, tag_number = ?, species = ?, breed = ?, gender = ?,
          date_of_birth = ?, age_months = ?, weight_kg = ?, photo_url = ?, notes = ?,
          updated_at = datetime('now')
-     WHERE id = ?`
-  ).run(
+     WHERE id = ?${farmId ? " AND farm_id = ?" : ""}`;
+  const params: unknown[] = [
     input.name ?? existing.name,
     input.tagNumber ?? existing.tagNumber,
     input.species ?? existing.species,
@@ -365,15 +371,19 @@ export function updateAnimal(
     input.weightKg !== undefined ? input.weightKg : existing.weightKg,
     input.photoUrl !== undefined ? input.photoUrl : existing.photoUrl,
     input.notes !== undefined ? input.notes : existing.notes,
-    id
-  );
-  return getAnimalById(id);
+    id,
+  ];
+  if (farmId) params.push(farmId);
+  db.prepare(sql).run(...params);
+  return getAnimalById(id, farmId);
 }
 
-export function deleteAnimal(id: number): boolean {
+export function deleteAnimal(id: number, farmId?: string): boolean {
   const db = getDb();
-  const res = db.prepare("DELETE FROM animals WHERE id = ?").run(id);
-  return res.changes > 0;
+  const result = farmId
+    ? db.prepare("DELETE FROM animals WHERE id = ? AND farm_id = ?").run(id, farmId)
+    : db.prepare("DELETE FROM animals WHERE id = ?").run(id);
+  return result.changes > 0;
 }
 
 export function listHealthRecords(filters?: {
@@ -853,8 +863,8 @@ export function getTimelineEvents(options?: {
   return events;
 }
 
-export function getAnimalProfileData(animalId: number): AnimalProfileData | null {
-  const animal = getAnimalById(animalId);
+export function getAnimalProfileData(animalId: number, farmId?: string): AnimalProfileData | null {
+  const animal = getAnimalById(animalId, farmId);
   if (!animal) return null;
 
   const today = getTodayISO();
