@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { getDb, LEGACY_FARM_ID } from "@/lib/db";
+import { getDb, LEGACY_FARM_ID } from "../db.ts";
 import { getAppDatabase } from "../db/async-database.ts";
 
 export interface NewAccountInput {
