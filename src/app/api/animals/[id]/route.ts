@@ -6,14 +6,14 @@ import {
   parsePositiveInt,
   serverError,
 } from "@/lib/http";
-import { getAnimalProfileData } from "@/lib/repositories/farm-repository";
+import { getAnimalProfileDataAsync } from "@/lib/repositories/farm-views-repository";
 import {
   deleteAnimalAsync,
   getAnimalByTagAsync,
   updateAnimalAsync,
 } from "@/lib/repositories/animals-repository";
 import { validateAnimalInput } from "@/lib/validation";
-import { requireFarmContext } from "@/lib/auth/guards";
+import { requireFarmPermission } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
@@ -22,12 +22,12 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("milk:read");
     if (!auth.ok) return auth.response;
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
     if (!id) return badRequest("Invalid animal ID.");
-    const profile = getAnimalProfileData(id, auth.context.farm.id);
+    const profile = await getAnimalProfileDataAsync(id, auth.context.farm.id);
     if (!profile) return notFound("Animal not found.");
     return ok(profile);
   } catch (err) {
