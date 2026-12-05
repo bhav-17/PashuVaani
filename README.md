@@ -60,7 +60,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-The SQLite database is automatically initialized at `data/pashuvaani.db` on first request, preserving any existing data and seeding **Gauri (`COW-001`)** on an empty initial setup.
+The SQLite database is automatically initialized at `data/pashuvaani.db` on first request, preserving any existing data. Development environments seed the demo farm and **Gauri (`COW-001`)** on an empty database; production does not create a demo animal unless `PASHUVAANI_SEED_DEMO_DATA=true` is explicitly set. Set `PASHUVAANI_SEED_DEMO_DATA=false` to disable demo seeding in every environment.
 
 ### Production Build
 
