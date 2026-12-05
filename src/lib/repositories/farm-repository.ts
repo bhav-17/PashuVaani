@@ -1062,13 +1062,13 @@ export function saveAssistantTurn(input: {
   safetyNotice: string | null;
   actionStatus: "pending" | "confirmed" | "discarded" | null;
   pendingAction: PendingAssistantAction | null;
-}): number {
+}, farmId?: string): number {
   const db = getDb();
   const res = db
     .prepare(
       `INSERT INTO assistant_turns (
-        animal_id, user_text, cleaned_transcript, reply, language, intent, ai_mode, facts_json, safety_notice, action_status, pending_action_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        animal_id, user_text, cleaned_transcript, reply, language, intent, ai_mode, facts_json, safety_notice, action_status, pending_action_json, farm_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.animalId,
@@ -1081,7 +1081,8 @@ export function saveAssistantTurn(input: {
       JSON.stringify(input.facts),
       input.safetyNotice,
       input.actionStatus,
-      input.pendingAction ? JSON.stringify(input.pendingAction) : null
+      input.pendingAction ? JSON.stringify(input.pendingAction) : null,
+      farmId ?? null
     );
   return Number(res.lastInsertRowid);
 }
@@ -1095,18 +1096,19 @@ export function updateAssistantTurn(
     safetyNotice?: string | null;
     animalId?: number | null;
     pendingAction?: PendingAssistantAction | null;
-  }
+  },
+  farmId?: string
 ): void {
   const db = getDb();
   const row = db
-    .prepare("SELECT * FROM assistant_turns WHERE id = ?")
-    .get(id) as AssistantTurnRow | undefined;
+    .prepare(`SELECT * FROM assistant_turns WHERE id = ?${farmId ? " AND farm_id = ?" : ""}`)
+    .get(...(farmId ? [id, farmId] : [id])) as AssistantTurnRow | undefined;
   if (!row) return;
 
   db.prepare(
     `UPDATE assistant_turns
      SET action_status = ?, reply = ?, facts_json = ?, safety_notice = ?, animal_id = ?, pending_action_json = ?
-     WHERE id = ?`
+     WHERE id = ?${farmId ? " AND farm_id = ?" : ""}`
   ).run(
     patch.actionStatus !== undefined ? patch.actionStatus : row.action_status,
     patch.reply !== undefined ? patch.reply : row.reply,
@@ -1116,27 +1118,35 @@ export function updateAssistantTurn(
     patch.pendingAction !== undefined
       ? patch.pendingAction ? JSON.stringify(patch.pendingAction) : null
       : row.pending_action_json,
-    id
+    id,
+    ...(farmId ? [farmId] : [])
   );
 }
 
 export function listAssistantTurns(options?: {
   animalId?: number;
   limit?: number;
-}): StoredAssistantTurn[] {
+}, farmId?: string): StoredAssistantTurn[] {
   const db = getDb();
   const limit = Math.min(50, Math.max(1, options?.limit ?? 15));
-  const rows = (
-    options?.animalId
-      ? db
-          .prepare(
-            `SELECT * FROM assistant_turns WHERE animal_id = ? ORDER BY id DESC LIMIT ?`
-          )
-          .all(options.animalId, limit)
-      : db
-          .prepare(`SELECT * FROM assistant_turns ORDER BY id DESC LIMIT ?`)
-          .all(limit)
-  ) as AssistantTurnRow[];
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (farmId) {
+    where.push("farm_id = ?");
+    params.push(farmId);
+  }
+  if (options?.animalId) {
+    where.push("animal_id = ?");
+    params.push(options.animalId);
+  }
+  params.push(limit);
+  const rows = db
+    .prepare(
+      `SELECT * FROM assistant_turns
+       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+       ORDER BY id DESC LIMIT ?`
+    )
+    .all(...params) as AssistantTurnRow[];
 
   return rows.map((row) => {
     let facts: AssistantFact[] = [];
@@ -1157,7 +1167,7 @@ export function listAssistantTurns(options?: {
     return {
       id: row.id,
       animalId: row.animal_id,
-      matchedAnimal: row.animal_id ? getAnimalById(row.animal_id) : null,
+      matchedAnimal: row.animal_id ? getAnimalById(row.animal_id, farmId) : null,
       userText: row.user_text,
       cleanedTranscript: row.cleaned_transcript,
       reply: row.reply,
@@ -1173,11 +1183,19 @@ export function listAssistantTurns(options?: {
   });
 }
 
-export function clearAssistantTurns(animalId?: number): void {
+export function clearAssistantTurns(animalId?: number, farmId?: string): void {
   const db = getDb();
-  if (animalId) {
-    db.prepare("DELETE FROM assistant_turns WHERE animal_id = ?").run(animalId);
-  } else {
-    db.prepare("DELETE FROM assistant_turns").run();
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (farmId) {
+    where.push("farm_id = ?");
+    params.push(farmId);
   }
+  if (animalId) {
+    where.push("animal_id = ?");
+    params.push(animalId);
+  }
+  db.prepare(
+    `DELETE FROM assistant_turns ${where.length ? `WHERE ${where.join(" AND ")}` : ""}`
+  ).run(...params);
 }

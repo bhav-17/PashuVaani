@@ -10,14 +10,15 @@ import { badRequest, ok, serverError } from "@/lib/http";
 import { normalizeLanguageCode } from "@/lib/languages";
 import { listAnimals } from "@/lib/repositories/farm-repository";
 import type { LanguageCode } from "@/types/animal";
+import { requireFarmContext } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
-function buildFarmGlossary(focusAnimalId?: number): {
+function buildFarmGlossary(focusAnimalId: number | undefined, farmId: string): {
   prompt: string;
   phrases: string[];
 } {
-  const animals = listAnimals();
+  const animals = listAnimals(undefined, farmId);
   const ordered = focusAnimalId
     ? [
         ...animals.filter((a) => a.id === focusAnimalId),
@@ -152,6 +153,8 @@ async function transcribeWithOpenAi(params: {
 }
 
 export async function GET(request: Request) {
+  const auth = await requireFarmContext();
+  if (!auth.ok) return auth.response;
   const { searchParams } = new URL(request.url);
   const reset = searchParams.get("reset");
 
@@ -174,6 +177,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireFarmContext();
+    if (!auth.ok) return auth.response;
     const formData = await request.formData();
     const audio = formData.get("audio");
     const rawLanguage = formData.get("language");
@@ -203,7 +208,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { prompt } = buildFarmGlossary(focusAnimalId);
+    const { prompt } = buildFarmGlossary(focusAnimalId, auth.context.farm.id);
     const transcription = await transcribeWithOpenAi({
       audio,
       language,
