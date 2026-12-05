@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { BookOpen, Globe2, Mic, PawPrint } from "lucide-react";
 import { useEffect, useState } from "react";
 import { setAppLanguage, useAppLanguage, type AppLanguage } from "@/lib/app-language";
+import { FarmSwitcher } from "@/components/FarmSwitcher";
 
 const PRIMARY_NAV = [
   { href: "/", label: "Overview" },
@@ -102,6 +103,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {user ? (
               <div className="flex items-center gap-3">
                 <span className="max-w-32 truncate text-sm text-[var(--ink-secondary)]" title={user.email}>{user.name}</span>
+                <FarmSwitcher />
                 <button type="button" onClick={signOut} className="text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]">Sign out</button>
               </div>
             ) : (

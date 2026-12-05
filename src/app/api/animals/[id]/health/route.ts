@@ -12,6 +12,7 @@ import {
   listHealthRecords,
 } from "@/lib/repositories/farm-repository";
 import { validateHealthInput } from "@/lib/validation";
+import { requireFarmContext } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
@@ -20,10 +21,12 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireFarmContext();
+    if (!auth.ok) return auth.response;
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
     if (!id) return badRequest("Invalid animal ID.");
-    const animal = getAnimalById(id);
+    const animal = getAnimalById(id, auth.context.farm.id);
     if (!animal) return notFound("Animal not found.");
     const records = listHealthRecords({ animalId: id });
     return ok({ animal, records });
@@ -37,10 +40,12 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireFarmContext();
+    if (!auth.ok) return auth.response;
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
     if (!id) return badRequest("Invalid animal ID.");
-    const animal = getAnimalById(id);
+    const animal = getAnimalById(id, auth.context.farm.id);
     if (!animal) return notFound("Animal not found.");
 
     const body = (await request.json()) as Record<string, unknown>;

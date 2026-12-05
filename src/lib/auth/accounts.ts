@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { getDb } from "@/lib/db";
+import { getDb, LEGACY_FARM_ID } from "@/lib/db";
 
 export interface NewAccountInput {
   name: string;
@@ -31,26 +31,44 @@ export function createAccount(input: NewAccountInput): CreatedAccount | null {
   if (existing) return null;
 
   const userId = randomUUID();
-  const farmId = randomUUID();
+  let farmId: string = randomUUID();
 
   db.exec("BEGIN IMMEDIATE");
   try {
+    const userCount = db.prepare("SELECT COUNT(*) AS count FROM users").get() as {
+      count: number;
+    };
+    const legacyFarm = db
+      .prepare("SELECT id FROM farms WHERE id = ?")
+      .get(LEGACY_FARM_ID);
+    const claimLegacyFarm = userCount.count === 0 && Boolean(legacyFarm);
+
+    if (claimLegacyFarm) farmId = LEGACY_FARM_ID;
+
     db.prepare(
       `INSERT INTO users (id, name, email, password_hash)
        VALUES (?, ?, ?, ?)`
     ).run(userId, input.name, input.email, input.passwordHash);
 
-    db.prepare(
-      "INSERT INTO farms (id, name, location) VALUES (?, ?, ?)"
-    ).run(farmId, input.farmName, input.location);
+    if (claimLegacyFarm) {
+      db.prepare(
+        "UPDATE farms SET name = ?, location = ?, updated_at = datetime('now') WHERE id = ?"
+      ).run(input.farmName, input.location, farmId);
+      db.prepare(
+        "UPDATE farm_profiles SET farmer_name = ?, updated_at = datetime('now') WHERE farm_id = ?"
+      ).run(input.name, farmId);
+    } else {
+      db.prepare(
+        "INSERT INTO farms (id, name, location) VALUES (?, ?, ?)"
+      ).run(farmId, input.farmName, input.location);
+      db.prepare(
+        "INSERT INTO farm_profiles (farm_id, farmer_name) VALUES (?, ?)"
+      ).run(farmId, input.name);
+    }
 
     db.prepare(
       "INSERT INTO farm_members (farm_id, user_id, role) VALUES (?, ?, 'owner')"
     ).run(farmId, userId);
-
-    db.prepare(
-      "INSERT INTO farm_profiles (farm_id, farmer_name) VALUES (?, ?)"
-    ).run(farmId, input.name);
 
     db.exec("COMMIT");
   } catch (error) {
