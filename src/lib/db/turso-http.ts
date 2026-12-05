@@ -152,34 +152,6 @@ export class TursoHttpClient {
     }
   }
 
-  private requireExecuteResult(
-    response: HranaPipelineResponse,
-    operation: string
-  ): HranaStmtResult {
-    const result = response.results[0];
-    if (!result || result.type !== "ok" || result.response.type !== "execute") {
-      if (result?.type === "error") {
-        throw new TursoHttpError(
-          result.error.message ?? `Turso could not ${operation}.`,
-          result.error.code
-        );
-      }
-      throw new TursoHttpError(`Turso did not return a result while attempting to ${operation}.`);
-    }
-    return result.response.result;
-  }
-
-  private requireSuccessfulClose(response: HranaPipelineResponse): void {
-    const result = response.results[1];
-    if (!result) return;
-    if (result.type === "error") {
-      throw new TursoHttpError(
-        result.error.message ?? "Turso could not close the pipeline.",
-        result.error.code
-      );
-    }
-  }
-
   async execute<Row extends object = Record<string, unknown>>(
     sql: string,
     args: TursoValue[] = []
