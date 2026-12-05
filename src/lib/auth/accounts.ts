@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getDb, LEGACY_FARM_ID } from "@/lib/db";
+import { getAppDatabase } from "@/lib/db/async-database";
 
 export interface NewAccountInput {
   name: string;
@@ -134,7 +135,6 @@ export function listUserFarms(userId: string): UserFarmMembership[] {
     .all(userId) as UserFarmMembership[];
 }
 
-import { getAppDatabase } from "@/lib/db/async-database";
 
 export async function createAccountAsync(
   input: NewAccountInput
