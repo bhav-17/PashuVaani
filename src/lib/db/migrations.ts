@@ -73,6 +73,12 @@ export async function runTursoMigrations(
 
   for (const migration of ordered) {
     const checksum = checksumMigration(migration);
+    const preflightStatements = migration.statements.filter((statement) =>
+      /^\\s*PRAGMA\\s+foreign_keys\\s*=/i.test(statement)
+    );
+    for (const statement of preflightStatements) {
+      await database.execute(statement);
+    }
     const outcome = await database.transaction(async (transaction) => {
       const existing = await transaction.execute<{ checksum: string }>(
         "SELECT checksum FROM pashuvaani_schema_migrations WHERE id = ? LIMIT 1",
@@ -89,6 +95,7 @@ export async function runTursoMigrations(
       }
 
       for (const statement of migration.statements) {
+        if (/^\\s*PRAGMA\\s+foreign_keys\\s*=/i.test(statement)) continue;
         await transaction.execute(statement);
       }
       await transaction.execute(
