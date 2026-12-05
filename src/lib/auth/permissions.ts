@@ -7,6 +7,7 @@ export type FarmPermission =
   | "milk:write"
   | "health:read"
   | "health:write"
+  | "health:delete"
   | "reminders:read"
   | "reminders:write"
   | "settings:read"
@@ -18,7 +19,7 @@ const ROLE_PERMISSIONS: Record<FarmRole, readonly FarmPermission[]> = {
   owner: [
     "animals:read", "animals:write",
     "milk:read", "milk:write",
-    "health:read", "health:write",
+    "health:read", "health:write", "health:delete",
     "reminders:read", "reminders:write",
     "settings:read", "settings:write",
     "assistant:use", "farm:members:manage",
@@ -26,7 +27,7 @@ const ROLE_PERMISSIONS: Record<FarmRole, readonly FarmPermission[]> = {
   manager: [
     "animals:read", "animals:write",
     "milk:read", "milk:write",
-    "health:read", "health:write",
+    "health:read", "health:write", "health:delete",
     "reminders:read", "reminders:write",
     "settings:read", "settings:write",
     "assistant:use",

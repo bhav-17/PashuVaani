@@ -10,6 +10,7 @@ test("owners and managers can administer farm operations", () => {
     assert.equal(hasFarmPermission(role, "settings:write"), true);
     assert.equal(hasFarmPermission(role, "milk:write"), true);
     assert.equal(hasFarmPermission(role, "health:write"), true);
+    assert.equal(hasFarmPermission(role, "health:delete"), true);
     assert.equal(hasFarmPermission(role, "reminders:write"), true);
   }
 });
@@ -20,6 +21,7 @@ test("workers can record milk and reminders but cannot change herd or settings",
   assert.equal(hasFarmPermission("worker", "reminders:write"), true);
   assert.equal(hasFarmPermission("worker", "animals:write"), false);
   assert.equal(hasFarmPermission("worker", "health:write"), false);
+  assert.equal(hasFarmPermission("worker", "health:delete"), false);
   assert.equal(hasFarmPermission("worker", "settings:write"), false);
   assert.equal(hasFarmPermission("worker", "farm:members:manage"), false);
 });
@@ -28,6 +30,7 @@ test("vets can read herd data and create health records without farm administrat
   assert.equal(hasFarmPermission("vet", "animals:read"), true);
   assert.equal(hasFarmPermission("vet", "health:read"), true);
   assert.equal(hasFarmPermission("vet", "health:write"), true);
+  assert.equal(hasFarmPermission("vet", "health:delete"), false);
   assert.equal(hasFarmPermission("vet", "milk:read"), false);
   assert.equal(hasFarmPermission("vet", "milk:write"), false);
   assert.equal(hasFarmPermission("vet", "animals:write"), false);

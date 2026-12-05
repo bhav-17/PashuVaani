@@ -15,13 +15,13 @@ import {
 } from "@/lib/repositories/farm-repository";
 import { validateMilkInput } from "@/lib/validation";
 import { getTodayISO } from "@/lib/dates";
-import { requireFarmContext } from "@/lib/auth/guards";
+import { requireFarmPermission } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("milk:read");
     if (!auth.ok) return auth.response;
     const { searchParams } = new URL(request.url);
     const animalIdParam = searchParams.get("animalId");
@@ -72,7 +72,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("milk:write");
     if (!auth.ok) return auth.response;
     const body = (await request.json()) as Record<string, unknown>;
     const { data, error } = validateMilkInput(body);
