@@ -1,4 +1,4 @@
-import { getAppDatabase, type AsyncDatabase } from "@/lib/db/async-database";
+import { getAppDatabase, type AsyncDatabase } from "../db/async-database.ts";
 
 export interface AsyncSessionUser {
   id: string;
