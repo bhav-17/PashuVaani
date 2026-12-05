@@ -14,6 +14,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   const [farmName, setFarmName] = useState("");
   const [location, setLocation] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [verificationSent, setVerificationSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const isRegister = mode === "register";
 
@@ -61,6 +62,18 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             : "Sign in to continue managing your animals and daily records."}
         </p>
 
+        {verificationSent ? (
+          <div role="status" className="mt-8 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-page)] p-5">
+            <h2 className="text-base font-semibold">Check your inbox</h2>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+              We sent a verification link to <strong>{email}</strong>. Open it to activate your account, then sign in.
+            </p>
+            <p className="mt-3 text-xs text-[var(--ink-muted)]">The link expires after 24 hours and can only be used once.</p>
+            <Link href="/login" className="mt-5 inline-flex text-sm font-semibold text-[var(--accent)] underline-offset-4 hover:underline">
+              Go to sign in
+            </Link>
+          </div>
+        ) : (
         <form onSubmit={submit} className="mt-8 space-y-4">
           {isRegister && (
             <>
@@ -91,6 +104,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                 : "Sign in"}
           </button>
         </form>
+        )}
 
         <p className="mt-6 text-center text-sm text-[var(--ink-secondary)]">
           {isRegister ? "Already have an account?" : "New to PashuVaani?"}{" "}
