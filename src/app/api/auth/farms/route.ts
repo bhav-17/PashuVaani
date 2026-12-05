@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { listUserFarms } from "@/lib/auth/accounts";
+import { listUserFarmsAsync } from "@/lib/auth/async-accounts";
 import { getAuthenticatedFarmContext } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
@@ -11,7 +11,7 @@ export async function GET() {
       return NextResponse.json({ error: "Authentication required." }, { status: 401 });
     }
     return NextResponse.json({
-      farms: listUserFarms(context.user.id),
+      farms: await listUserFarmsAsync(context.user.id),
       activeFarmId: context.farm.id,
     });
   } catch {
