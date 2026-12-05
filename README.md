@@ -62,6 +62,12 @@ Open [http://localhost:3000](http://localhost:3000).
 
 The SQLite database is automatically initialized at `data/pashuvaani.db` on first request, preserving any existing data. Development environments seed the demo farm and **Gauri (`COW-001`)** on an empty database; production does not create a demo animal unless `PASHUVAANI_SEED_DEMO_DATA=true` is explicitly set. Set `PASHUVAANI_SEED_DEMO_DATA=false` to disable demo seeding in every environment.
 
+### Animal Photo Storage
+
+Local development stores animal photos under a farm-specific directory in `public/uploads`. Uploads are authenticated, validated against their actual file signatures, limited to 6 MB, and isolated by farm.
+
+Local filesystem uploads are disabled in production by default because serverless filesystems are not durable. Set `PASHUVAANI_ALLOW_LOCAL_UPLOADS=true` only on a self-hosted deployment with a persistent writable volume. A Netlify deployment must configure a persistent S3-compatible object-storage provider before enabling production photo uploads.
+
 ### Production Build
 
 ```bash
