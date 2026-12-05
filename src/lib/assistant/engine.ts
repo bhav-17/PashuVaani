@@ -49,8 +49,9 @@ export async function interpretAssistantMessage(params: {
   alternatives?: string[];
   language: LanguageCode;
   focusAnimalId?: number;
+  farmId: string;
 }): Promise<AssistantResponse> {
-  const animals = listAnimals();
+  const animals = listAnimals(undefined, params.farmId);
   const today = getTodayISO();
 
   // 1. Always run fast hardened local NLU first (fuzzy animal matching, spoken numbers, ASR typo cleanup)
@@ -222,7 +223,7 @@ export async function interpretAssistantMessage(params: {
 
   // 2. LOG MILK (confirmation required, checks duplicate date)
   if (parsed.intent === "log_milk" && animal && parsed.quantityLitres !== null) {
-    const existingMilk = getMilkRecordByAnimalAndDate(animal.id, parsed.date);
+    const existingMilk = getMilkRecordByAnimalAndDate(animal.id, parsed.date, params.farmId);
     const facts = buildAnimalFacts(animal);
     if (existingMilk) {
       facts.unshift({
@@ -330,13 +331,13 @@ export async function interpretAssistantMessage(params: {
     const rangeEnd = parsed.historyEndDate ?? parsed.date;
     const inRange = (date: string) => date >= rangeStart && date <= rangeEnd;
 
-    const health = listHealthRecords({ animalId: animal.id }).filter((h) =>
+    const health = listHealthRecords({ animalId: animal.id }, params.farmId).filter((h) =>
       inRange(h.recordDate)
     );
-    const milk = listMilkRecords({ animalId: animal.id }).filter((m) =>
+    const milk = listMilkRecords({ animalId: animal.id }, params.farmId).filter((m) =>
       inRange(m.recordDate)
     );
-    const reminders = listReminders({ animalId: animal.id }).filter(
+    const reminders = listReminders({ animalId: animal.id }, params.farmId).filter(
       (r) =>
         inRange(r.dueDate) ||
         inRange(r.createdAt.slice(0, 10)) ||
@@ -451,7 +452,7 @@ export async function interpretAssistantMessage(params: {
 
   // 5. QUERY MILK TREND
   if (parsed.intent === "query_milk_trend" && animal) {
-    const milk = listMilkRecords({ animalId: animal.id });
+    const milk = listMilkRecords({ animalId: animal.id }, params.farmId);
     const facts: AssistantFact[] = [
       {
         label: "Animal",
@@ -537,7 +538,7 @@ export async function interpretAssistantMessage(params: {
 
   // 6. QUERY HEALTH HISTORY
   if (parsed.intent === "query_health" && animal) {
-    const records = listHealthRecords({ animalId: animal.id, limit: 5 });
+    const records = listHealthRecords({ animalId: animal.id, limit: 5 }, params.farmId);
     const facts: AssistantFact[] = [
       {
         label: "Animal",
@@ -593,7 +594,7 @@ export async function interpretAssistantMessage(params: {
     const reminders = listReminders({
       animalId: animal?.id,
       status: "pending",
-    });
+    }, params.farmId);
     const overdue = reminders.filter((r) => r.dueDate < today);
     const facts: AssistantFact[] = reminders.slice(0, 6).map((r) => ({
       label: r.dueDate < today ? "Overdue Task" : r.category,
@@ -643,8 +644,8 @@ export async function interpretAssistantMessage(params: {
       animalId: animal.id,
       status: "pending",
     }).length;
-    const milk = listMilkRecords({ animalId: animal.id, limit: 1 });
-    const health = listHealthRecords({ animalId: animal.id, limit: 1 });
+    const milk = listMilkRecords({ animalId: animal.id, limit: 1 }, params.farmId);
+    const health = listHealthRecords({ animalId: animal.id, limit: 1 }, params.farmId);
 
     const draftReply =
       lang === "hi"
@@ -713,9 +714,10 @@ export function executeConfirmedAssistantAction(params: {
   action: PendingAssistantAction;
   language: LanguageCode;
   replaceExisting?: boolean;
+  farmId: string;
 }): AssistantResponse {
   const { action, language } = params;
-  const animal = getAnimalById(action.animalId);
+  const animal = getAnimalById(action.animalId, params.farmId);
   if (!animal) {
     return {
       reply:
@@ -749,7 +751,7 @@ export function executeConfirmedAssistantAction(params: {
       description,
       isSerious,
       vetName: null,
-    });
+    }, params.farmId);
 
     const safetyNotice = saved.isSerious ? getVetSafetyNotice(language) : null;
 
@@ -785,6 +787,7 @@ export function executeConfirmedAssistantAction(params: {
       replaceExisting: Boolean(
         params.replaceExisting || action.existingMilkRecord
       ),
+      farmId: params.farmId,
     });
 
     if (outcome.status === "conflict") {
@@ -858,7 +861,7 @@ export function executeConfirmedAssistantAction(params: {
       category: (action.category as ReminderCategory) || "General Care",
       dueDate: action.date,
       notes: action.notes ?? null,
-    });
+    }, params.farmId);
 
     return {
       reply:
