@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
-import { getDb } from "@/lib/db";
+import { getDb } from "../db.ts";
 import { getAppDatabase } from "../db/async-database.ts";
 
 export const SESSION_COOKIE_NAME = "pashuvaani_session";
