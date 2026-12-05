@@ -67,7 +67,9 @@ export async function createUserSession(
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure:
+      process.env.NODE_ENV === "production" &&
+      process.env.PASHUVAANI_COOKIE_SECURE?.trim().toLowerCase() !== "false",
     sameSite: "lax",
     path: "/",
     expires: new Date(expiresAt),
