@@ -4,13 +4,13 @@ import {
   updateFarmSettingsAsync,
 } from "@/lib/repositories/settings-repository";
 import { validateFarmSettingsInput } from "@/lib/validation";
-import { requireFarmContext } from "@/lib/auth/guards";
+import { requireFarmPermission } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
 export async function GET() {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("settings:read");
     if (!auth.ok) return auth.response;
     return ok(await getFarmSettingsAsync(auth.context.farm.id));
   } catch (err) {
@@ -20,7 +20,7 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("settings:write");
     if (!auth.ok) return auth.response;
     const body = (await request.json()) as Record<string, unknown>;
     const { data, error } = validateFarmSettingsInput(body);
