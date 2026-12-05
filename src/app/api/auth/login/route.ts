@@ -36,6 +36,16 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!user.emailVerified) {
+      return NextResponse.json(
+        {
+          error: "Please verify your email address before signing in.",
+          verificationRequired: true,
+        },
+        { status: 403 }
+      );
+    }
+
     clearAuthRateLimit(getDb(), getAuthRateLimitKey(request, "login-email", email));
     await createUserSession(user.id, request.headers.get("user-agent"));
     return NextResponse.json({

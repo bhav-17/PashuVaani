@@ -14,6 +14,10 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   const [farmName, setFarmName] = useState("");
   const [location, setLocation] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [verificationSent, setVerificationSent] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const isRegister = mode === "register";
 
@@ -34,10 +38,18 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
       });
       const result = (await response.json().catch(() => ({}))) as {
         error?: string;
+        verificationRequired?: boolean;
+        message?: string;
       };
 
       if (!response.ok) {
+        setNeedsVerification(Boolean(result.verificationRequired));
         setError(result.error ?? "We couldn't complete that request. Please try again.");
+        return;
+      }
+
+      if (isRegister && result.verificationRequired) {
+        setVerificationSent(true);
         return;
       }
 
@@ -47,6 +59,26 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
       setError("Unable to connect. Check your internet connection and try again.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function resendVerification() {
+    setResending(true);
+    setResendMessage(null);
+    try {
+      const response = await fetch("/api/auth/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const result = (await response.json().catch(() => ({}))) as { message?: string; error?: string };
+      setResendMessage(response.ok
+        ? result.message ?? "If an unverified account exists, a new email has been sent."
+        : result.error ?? "Could not send a verification email. Try again later.");
+    } catch {
+      setResendMessage("Unable to connect. Please try again.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -61,6 +93,18 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             : "Sign in to continue managing your animals and daily records."}
         </p>
 
+        {verificationSent ? (
+          <div role="status" className="mt-8 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-page)] p-5">
+            <h2 className="text-base font-semibold">Check your inbox</h2>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+              We sent a verification link to <strong>{email}</strong>. Open it to activate your account, then sign in.
+            </p>
+            <p className="mt-3 text-xs text-[var(--ink-muted)]">The link expires after 24 hours and can only be used once.</p>
+            <Link href="/login" className="mt-5 inline-flex text-sm font-semibold text-[var(--accent)] underline-offset-4 hover:underline">
+              Go to sign in
+            </Link>
+          </div>
+        ) : (
         <form onSubmit={submit} className="mt-8 space-y-4">
           {isRegister && (
             <>
@@ -83,6 +127,15 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             </p>
           )}
 
+          {needsVerification && !isRegister && (
+            <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] p-3">
+              <button type="button" onClick={resendVerification} disabled={resending || !email.trim()} className="text-sm font-semibold text-[var(--accent)] underline-offset-4 hover:underline disabled:opacity-60">
+                {resending ? "Sending…" : "Resend verification email"}
+              </button>
+              {resendMessage && <p role="status" className="mt-2 text-xs text-[var(--ink-secondary)]">{resendMessage}</p>}
+            </div>
+          )}
+
           <button type="submit" disabled={submitting} className="pv-btn-primary mt-2 flex h-12 w-full items-center justify-center disabled:cursor-not-allowed disabled:opacity-60">
             {submitting
               ? "Please wait…"
@@ -91,6 +144,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                 : "Sign in"}
           </button>
         </form>
+        )}
 
         <p className="mt-6 text-center text-sm text-[var(--ink-secondary)]">
           {isRegister ? "Already have an account?" : "New to PashuVaani?"}{" "}
