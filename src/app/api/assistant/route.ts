@@ -1,3 +1,4 @@
+import { NextResponse } from "next/server";
 import {
   getActiveAiMode,
   isOpenAiTranscriptionAvailable,
@@ -14,13 +15,30 @@ import {
   updateAssistantTurn,
 } from "@/lib/repositories/farm-repository";
 import type { PendingAssistantAction } from "@/types/animal";
-import { requireFarmContext } from "@/lib/auth/guards";
+import { requireFarmPermission } from "@/lib/auth/guards";
+import { hasFarmPermission, type FarmPermission } from "@/lib/auth/permissions";
 
 export const runtime = "nodejs";
 
+const ACTION_PERMISSION: Record<PendingAssistantAction["type"], FarmPermission> = {
+  log_health: "health:write",
+  log_milk: "milk:write",
+  create_reminder: "reminders:write",
+};
+
+function canExecuteAction(
+  role: "owner" | "manager" | "worker" | "vet",
+  action: unknown
+): action is PendingAssistantAction {
+  if (!action || typeof action !== "object" || !("type" in action)) return false;
+  const type = (action as { type?: unknown }).type;
+  if (type !== "log_health" && type !== "log_milk" && type !== "create_reminder") return false;
+  return hasFarmPermission(role, ACTION_PERMISSION[type]);
+}
+
 export async function GET() {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("assistant:use");
     if (!auth.ok) return auth.response;
     const animals = listAnimals(undefined, auth.context.farm.id);
     return ok({
@@ -54,16 +72,25 @@ export async function POST(request: Request) {
     }
 
     if (typeof body.updatePendingTurnId === "number" && body.updatePendingTurnId > 0) {
-      if (!body.pendingAction || typeof body.pendingAction !== "object") {
-        return badRequest("A pending action is required.");
+      if (!canExecuteAction(auth.context.farm.role, body.pendingAction)) {
+        return NextResponse.json(
+          { error: "You do not have permission to prepare this assistant action." },
+          { status: 403 }
+        );
       }
       updateAssistantTurn(body.updatePendingTurnId, {
         actionStatus: "pending",
-        pendingAction: body.pendingAction as PendingAssistantAction,
+        pendingAction: body.pendingAction,
       }, auth.context.farm.id);
       return ok({ updated: true });
     }
     if (body.confirmAction && typeof body.confirmAction === "object") {
+      if (!canExecuteAction(auth.context.farm.role, body.confirmAction)) {
+        return NextResponse.json(
+          { error: "You do not have permission to execute this assistant action." },
+          { status: 403 }
+        );
+      }
       const result = executeConfirmedAssistantAction({
         action: body.confirmAction as PendingAssistantAction,
         language,
