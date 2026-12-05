@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
-import { findUserForLogin } from "@/lib/auth/accounts";
-import { createEmailVerificationToken } from "@/lib/auth/email-verification";
+import { findUserForLoginAsync } from "@/lib/auth/async-accounts";
+import { createEmailVerificationTokenAsync } from "@/lib/auth/async-email-verification";
 import { sendTransactionalEmail } from "@/lib/email/resend";
-import { consumeAuthRateLimit, getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/rate-limit";
+import { consumeAuthRateLimitAsync, getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/async-rate-limit";
 import { badRequest } from "@/lib/http";
 
 export const runtime = "nodejs";
@@ -23,12 +22,10 @@ function escapeHtml(value: string): string {
 }
 
 export async function POST(request: Request) {
-  const db = getDb();
-  const limit = consumeAuthRateLimit(
+  const limit = await consumeAuthRateLimitAsync(
     getAuthRateLimitKey(request, "resend-verification"),
     4,
-    60 * 60 * 1000,
-    db
+    60 * 60 * 1000
   );
   if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
 
@@ -58,9 +55,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Email delivery is temporarily unavailable." }, { status: 503 });
   }
 
-  const user = findUserForLogin(email);
+  const user = await findUserForLoginAsync(email);
   if (user && !user.emailVerified) {
-    const verification = createEmailVerificationToken(user.id);
+    const verification = await createEmailVerificationTokenAsync(user.id);
     const verificationUrl = new URL("/verify-email", appUrl);
     verificationUrl.searchParams.set("token", verification.token);
     try {
