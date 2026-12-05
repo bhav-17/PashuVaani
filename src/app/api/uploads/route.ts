@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { badRequest, created, serverError } from "@/lib/http";
-import { requireFarmContext } from "@/lib/auth/guards";
+import { requireFarmPermission } from "@/lib/auth/guards";
 import { getS3StorageConfig, uploadToS3CompatibleStorage } from "@/lib/storage/s3";
 
 export const runtime = "nodejs";
@@ -31,7 +31,7 @@ function detectImage(bytes: Buffer): { mime: string; extension: string } | null 
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("animals:write");
     if (!auth.ok) return auth.response;
 
     const s3Config = getS3StorageConfig();

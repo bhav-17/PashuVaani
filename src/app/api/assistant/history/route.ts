@@ -25,7 +25,7 @@ export async function GET(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("assistant:use");
     if (!auth.ok) return auth.response;
     const { searchParams } = new URL(request.url);
     const animalParam = searchParams.get("animalId");
