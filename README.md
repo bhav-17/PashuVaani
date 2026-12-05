@@ -153,9 +153,22 @@ SQLite data is persisted in the named Docker volume `pashuvaani_data` mounted at
 - The assistant includes dates with retrieved entries and does not substitute today's records when a requested range is empty.
 - Date-range retrieval is based on records saved in this SQLite database; it cannot recover events that were never logged.
 
+### Migrating an existing SQLite farm to Turso
+
+Back up the SQLite database before starting. The importer reads the source database and never deletes or modifies it. The Turso target must be a fresh database; the import refuses to overwrite pre-existing application rows.
+
+1. Keep the application on SQLite and create a verified backup of `data/pashuvaani.db`.
+2. Create a Turso database and token. Set `PASHUVAANI_DATABASE_PROVIDER=turso`, `TURSO_DATABASE_URL`, and `TURSO_AUTH_TOKEN`.
+3. Set `PASHUVAANI_SQLITE_SOURCE_PATH` to the backed-up SQLite file (or use `PASHUVAANI_DB_PATH`).
+4. Run `npm run db:migrate:sqlite-to-turso`. The command applies the versioned schema, imports tables in foreign-key order, records per-table checksums, and verifies foreign keys.
+5. Re-run the command if interrupted. Completed tables are checksum-verified and skipped; changed source tables are rejected.
+6. Verify the migrated farm, animal, milk, health, reminder, user, and session counts before directing application traffic to Turso.
+
+The importer requires `farm_id` on all tenant-owned source tables. Run the current V2 SQLite migrations first if the source database is still on the V1 schema. Keep the SQLite backup unchanged until the production cutover has been validated and backed up again.
+
 ### Turso / libSQL (migration in progress)
 
-The application currently defaults to local SQLite. The Turso HTTP client and schema migration command are being introduced before the application data repositories are converted to asynchronous queries. **Do not set the provider to Turso for a live app yet.**
+The application defaults to local SQLite for development. API routes and application repositories now use the provider-neutral asynchronous database interface, with Turso/libSQL available as an explicit provider. Keep SQLite selected until the data migration and deployment checks below are complete.
 
 To prepare a Turso database after creating it in the Turso dashboard:
 
@@ -163,5 +176,7 @@ To prepare a Turso database after creating it in the Turso dashboard:
 2. Set `TURSO_DATABASE_URL=libsql://your-database-org.turso.io`.
 3. Set `TURSO_AUTH_TOKEN` to a database-scoped token.
 4. Run `npm run db:migrate:turso` to apply the versioned baseline schema.
+5. Run `npm run db:migrate:sqlite-to-turso` to import and verify the existing SQLite data.
+6. Verify the imported counts and application flows before directing production traffic to Turso.
 
-The current application routes still use the SQLite repository. The provider switch will be enabled only after the asynchronous repository and route migration is complete.
+The application does not switch databases automatically at startup. Select the provider explicitly, keep a verified SQLite backup, and test the deployment before retiring the source database.
