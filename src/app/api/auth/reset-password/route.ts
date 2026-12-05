@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { hashPassword } from "@/lib/auth/password";
 import { consumePasswordResetTokenAsync } from "@/lib/auth/async-password-reset";
-import { consumeAuthRateLimitAsync, getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/async-rate-limit";
+import { consumeAuthRateLimitAsync } from "@/lib/auth/async-rate-limit";
+import { getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/rate-limit";
 import { badRequest } from "@/lib/http";
 
 export const runtime = "nodejs";
