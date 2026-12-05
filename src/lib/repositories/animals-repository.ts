@@ -1,9 +1,9 @@
-import { getAppDatabase } from "@/lib/db/async-database";
+import { getAppDatabase } from "../db/async-database.ts";
 import type {
   Animal,
   AnimalSpecies,
   AnimalWithSummary,
-} from "@/types/animal";
+} from "../../types/animal.ts";
 
 interface AnimalRow {
   id: number;
