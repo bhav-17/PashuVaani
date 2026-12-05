@@ -315,8 +315,8 @@ function initializeSchema(db: SqliteConnection) {
   if (seedDemoData && animalCount.count === 0) {
     db.prepare(
       `INSERT INTO animals (
-        name, tag_number, species, breed, gender, age_months, weight_kg, photo_url, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        name, tag_number, species, breed, gender, age_months, weight_kg, photo_url, notes, farm_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       "Gauri",
       "COW-001",
@@ -326,7 +326,8 @@ function initializeSchema(db: SqliteConnection) {
       48,
       410,
       "/images/gauri-gir.jpg",
-      "Indigenous Gir dairy cow registered in the homestead herd."
+      "Indigenous Gir dairy cow registered in the homestead herd.",
+      LEGACY_FARM_ID
     );
   }
 }
