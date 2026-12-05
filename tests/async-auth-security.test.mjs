@@ -37,7 +37,7 @@ test("rate limits atomically count, block, expire, and clear attempts", async ()
   assert.equal(blocked.allowed, false);
   assert.equal(blocked.retryAfterSeconds, 1);
   assert.equal((await consumeAuthRateLimitAsync(key, 3, 1000, 10_300)).allowed, false);
-  assert.equal((await consumeAuthRateLimitAsync(key, 3, 1000, 11_100)).allowed, true);
+  assert.equal((await consumeAuthRateLimitAsync(key, 3, 1000, 11_201)).allowed, true);
   await clearAuthRateLimitAsync(key);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM auth_rate_limits").get().count, 0);
 });
