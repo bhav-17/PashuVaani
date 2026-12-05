@@ -6,14 +6,14 @@ import type {
   DashboardData,
   TimelineEvent,
 } from "../../types/animal.ts";
-import { getAnimalByIdAsync, listAnimalsAsync } from "./animals-repository";
-import { getFarmSettingsAsync } from "./settings-repository";
-import { listHealthRecordsAsync } from "./health-repository";
+import { getAnimalByIdAsync, listAnimalsAsync } from "./animals-repository.ts";
+import { getFarmSettingsAsync } from "./settings-repository.ts";
+import { listHealthRecordsAsync } from "./health-repository.ts";
 import {
   getDailyMilkTrendAsync,
   listMilkRecordsAsync,
-} from "./milk-repository";
-import { listRemindersAsync } from "./reminder-repository";
+} from "./milk-repository.ts";
+import { listRemindersAsync } from "./reminder-repository.ts";
 
 export async function getTimelineEventsAsync(
   options: { animalId?: number; limit?: number } = {},
