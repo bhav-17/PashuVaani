@@ -20,7 +20,7 @@ const animalId = Number(db.prepare(
   "INSERT INTO animals (farm_id, name, tag_number, species, breed, gender) VALUES ('farm-one', 'Gauri', 'COW-001', 'Cow', 'Gir', 'Female') RETURNING id"
 ).get().id);
 const otherAnimalId = Number(db.prepare(
-  "INSERT INTO animals (farm_id, name, tag_number, species, breed, gender) VALUES ('farm-two', 'Moti', 'COW-001', 'Cow', 'Gir', 'Female') RETURNING id"
+  "INSERT INTO animals (farm_id, name, tag_number, species, breed, gender) VALUES ('farm-two', 'Moti', 'COW-002', 'Cow', 'Gir', 'Female') RETURNING id"
 ).get().id);
 
 test("builds a farm-scoped animal profile with milk, health, reminder, and timeline data", async () => {
