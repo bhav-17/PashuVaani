@@ -40,12 +40,12 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("health:write");
     if (!auth.ok) return auth.response;
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
     if (!id) return badRequest("Invalid animal ID.");
-    const animal = getAnimalById(id, auth.context.farm.id);
+    const animal = await getAnimalByIdAsync(id, auth.context.farm.id);
     if (!animal) return notFound("Animal not found.");
 
     const body = (await request.json()) as Record<string, unknown>;
