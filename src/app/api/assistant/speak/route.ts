@@ -2,6 +2,7 @@ import { badRequest, serverError } from "@/lib/http";
 import { LANGUAGES, normalizeLanguageCode } from "@/lib/languages";
 import { resetCircuitBreaker, getCircuitBreakerState } from "@/lib/assistant/ai-provider";
 import type { LanguageCode } from "@/types/animal";
+import { requireFarmContext } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
@@ -40,6 +41,8 @@ async function synthesizeWithOpenAI(text: string, language: LanguageCode) {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireFarmContext();
+    if (!auth.ok) return auth.response;
     const body = (await request.json()) as Record<string, unknown>;
     const text = typeof body.text === "string" ? body.text.trim() : "";
     const language = normalizeLanguageCode(body.language);

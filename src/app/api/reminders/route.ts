@@ -13,11 +13,14 @@ import {
 } from "@/lib/repositories/farm-repository";
 import { validateReminderInput } from "@/lib/validation";
 import { getTodayISO } from "@/lib/dates";
+import { requireFarmContext } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   try {
+    const auth = await requireFarmContext();
+    if (!auth.ok) return auth.response;
     const { searchParams } = new URL(request.url);
     const animalIdParam = searchParams.get("animalId");
     const animalId = animalIdParam
@@ -42,7 +45,7 @@ export async function GET(request: Request) {
           | "completed")
       : "all";
 
-    const reminders = listReminders({ animalId, status });
+    const reminders = listReminders({ animalId, status }, auth.context.farm.id);
     return ok({ today: getTodayISO(), reminders });
   } catch (err) {
     return serverError(err);
@@ -51,14 +54,16 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireFarmContext();
+    if (!auth.ok) return auth.response;
     const body = (await request.json()) as Record<string, unknown>;
     const { data, error } = validateReminderInput(body);
     if (error || !data) return badRequest(error ?? "Invalid reminder.");
 
-    const animal = getAnimalById(data.animalId);
+    const animal = getAnimalById(data.animalId, auth.context.farm.id);
     if (!animal) return notFound("Selected animal not found.");
 
-    const reminder = createReminder(data);
+    const reminder = createReminder(data, auth.context.farm.id);
     return created({ reminder });
   } catch (err) {
     return serverError(err);

@@ -14,12 +14,15 @@ import {
   updateAssistantTurn,
 } from "@/lib/repositories/farm-repository";
 import type { PendingAssistantAction } from "@/types/animal";
+import { requireFarmContext } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
 export async function GET() {
   try {
-    const animals = listAnimals();
+    const auth = await requireFarmContext();
+    if (!auth.ok) return auth.response;
+    const animals = listAnimals(undefined, auth.context.farm.id);
     return ok({
       aiMode: getActiveAiMode(),
       hdTranscriptionAvailable: isOpenAiTranscriptionAvailable(),
@@ -40,11 +43,13 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireFarmContext();
+    if (!auth.ok) return auth.response;
     const body = (await request.json()) as Record<string, unknown>;
     const language = normalizeLanguageCode(body.language);
 
     if (typeof body.discardTurnId === "number" && body.discardTurnId > 0) {
-      updateAssistantTurn(body.discardTurnId, { actionStatus: "discarded", pendingAction: null });
+      updateAssistantTurn(body.discardTurnId, { actionStatus: "discarded", pendingAction: null }, auth.context.farm.id);
       return ok({ discarded: true });
     }
 
@@ -55,7 +60,7 @@ export async function POST(request: Request) {
       updateAssistantTurn(body.updatePendingTurnId, {
         actionStatus: "pending",
         pendingAction: body.pendingAction as PendingAssistantAction,
-      });
+      }, auth.context.farm.id);
       return ok({ updated: true });
     }
     if (body.confirmAction && typeof body.confirmAction === "object") {
@@ -63,6 +68,7 @@ export async function POST(request: Request) {
         action: body.confirmAction as PendingAssistantAction,
         language,
         replaceExisting: Boolean(body.replaceExisting),
+        farmId: auth.context.farm.id,
       });
       if (typeof body.turnId === "number" && body.turnId > 0) {
         updateAssistantTurn(body.turnId, {
@@ -72,7 +78,7 @@ export async function POST(request: Request) {
           safetyNotice: result.safetyNotice,
           animalId: result.matchedAnimal?.id ?? null,
           pendingAction: result.executed ? null : result.pendingAction,
-        });
+        }, auth.context.farm.id);
       }
       return ok(result);
     }
@@ -99,6 +105,7 @@ export async function POST(request: Request) {
       alternatives,
       language,
       focusAnimalId,
+      farmId: auth.context.farm.id,
     });
 
     const turnId = saveAssistantTurn({
@@ -113,7 +120,7 @@ export async function POST(request: Request) {
       safetyNotice: response.safetyNotice,
       actionStatus: response.pendingAction ? "pending" : null,
       pendingAction: response.pendingAction,
-    });
+    }, auth.context.farm.id);
 
     return ok({ ...response, turnId });
   } catch (err) {

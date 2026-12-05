@@ -165,11 +165,16 @@ function mapReminder(r: ReminderRow): Reminder {
   };
 }
 
-export function getFarmSettings(): FarmSettings {
+export function getFarmSettings(farmId?: string): FarmSettings {
   const db = getDb();
-  const row = db
-    .prepare("SELECT * FROM farm_settings WHERE id = 1")
-    .get() as SettingsRow;
+  const row = farmId
+    ? (db.prepare(
+        `SELECT f.name AS farm_name, fp.farmer_name, f.location AS village_location,
+                fp.default_language, fp.speech_enabled, fp.updated_at
+         FROM farms f JOIN farm_profiles fp ON fp.farm_id = f.id
+         WHERE f.id = ?`
+      ).get(farmId) as SettingsRow)
+    : (db.prepare("SELECT * FROM farm_settings WHERE id = 1").get() as SettingsRow);
   return {
     farmName: row.farm_name,
     farmerName: row.farmer_name,
@@ -186,8 +191,20 @@ export function updateFarmSettings(input: {
   villageLocation: string;
   defaultLanguage: LanguageCode;
   speechEnabled: boolean;
-}): FarmSettings {
+}, farmId?: string): FarmSettings {
   const db = getDb();
+  if (farmId) {
+    db.prepare(
+      "UPDATE farms SET name = ?, location = ?, updated_at = datetime('now') WHERE id = ?"
+    ).run(input.farmName, input.villageLocation, farmId);
+    db.prepare(
+      `UPDATE farm_profiles
+       SET farmer_name = ?, default_language = ?, speech_enabled = ?, updated_at = datetime('now')
+       WHERE farm_id = ?`
+    ).run(input.farmerName, input.defaultLanguage, input.speechEnabled ? 1 : 0, farmId);
+    return getFarmSettings(farmId);
+  }
+
   db.prepare(
     `UPDATE farm_settings
      SET farm_name = ?, farmer_name = ?, village_location = ?, default_language = ?, speech_enabled = ?, updated_at = datetime('now')
@@ -677,12 +694,16 @@ export function getPerAnimalMilkSummary(farmId?: string): PerAnimalMilkSummary[]
 export function listReminders(filters?: {
   animalId?: number;
   status?: "all" | "pending" | "overdue" | "today" | "upcoming" | "completed";
-}): Reminder[] {
+}, farmId?: string): Reminder[] {
   const db = getDb();
   const today = getTodayISO();
   const where: string[] = [];
   const params: unknown[] = [];
 
+  if (farmId) {
+    where.push("(r.farm_id = ? OR (r.farm_id IS NULL AND a.farm_id = ?))");
+    params.push(farmId, farmId);
+  }
   if (filters?.animalId) {
     where.push("r.animal_id = ?");
     params.push(filters.animalId);
@@ -726,14 +747,16 @@ export function listReminders(filters?: {
   return rows.map(mapReminder);
 }
 
-export function getReminderById(id: number): Reminder | null {
+export function getReminderById(id: number, farmId?: string): Reminder | null {
   const db = getDb();
   const row = db
     .prepare(
       `SELECT r.*, a.name as animal_name, a.tag_number as animal_tag, a.species as animal_species
-       FROM reminders r JOIN animals a ON a.id = r.animal_id WHERE r.id = ?`
+       FROM reminders r JOIN animals a ON a.id = r.animal_id
+       WHERE r.id = ?
+       ${farmId ? "AND (r.farm_id = ? OR (r.farm_id IS NULL AND a.farm_id = ?))" : ""}`
     )
-    .get(id) as ReminderRow | undefined;
+    .get(...(farmId ? [id, farmId, farmId] : [id])) as ReminderRow | undefined;
   return row ? mapReminder(row) : null;
 }
 
@@ -743,15 +766,15 @@ export function createReminder(input: {
   category: ReminderCategory;
   dueDate: string;
   notes: string | null;
-}): Reminder {
+}, farmId?: string): Reminder {
   const db = getDb();
   const res = db
     .prepare(
-      `INSERT INTO reminders (animal_id, title, category, due_date, notes, status)
-       VALUES (?, ?, ?, ?, ?, 'pending')`
+      `INSERT INTO reminders (animal_id, title, category, due_date, notes, status, farm_id)
+       VALUES (?, ?, ?, ?, ?, 'pending', ?)`
     )
-    .run(input.animalId, input.title, input.category, input.dueDate, input.notes);
-  return getReminderById(Number(res.lastInsertRowid))!;
+    .run(input.animalId, input.title, input.category, input.dueDate, input.notes, farmId ?? null);
+  return getReminderById(Number(res.lastInsertRowid), farmId)!;
 }
 
 export function updateReminder(
@@ -762,9 +785,10 @@ export function updateReminder(
     dueDate: string;
     notes: string | null;
     status: ReminderStatus;
-  }>
+  }>,
+  farmId?: string
 ): Reminder | null {
-  const existing = getReminderById(id);
+  const existing = getReminderById(id, farmId);
   if (!existing) return null;
   const db = getDb();
   const nextStatus = input.status ?? existing.status;
@@ -773,35 +797,37 @@ export function updateReminder(
       ? existing.completedAt ?? new Date().toISOString()
       : null;
 
-  db.prepare(
-    `UPDATE reminders
+  const sql = `UPDATE reminders
      SET title = ?, category = ?, due_date = ?, notes = ?, status = ?, completed_at = ?, updated_at = datetime('now')
-     WHERE id = ?`
-  ).run(
+     WHERE id = ?${farmId ? " AND (farm_id = ? OR (farm_id IS NULL AND EXISTS (SELECT 1 FROM animals a WHERE a.id = reminders.animal_id AND a.farm_id = ?)))" : ""}`;
+  const params: unknown[] = [
     input.title ?? existing.title,
     input.category ?? existing.category,
     input.dueDate ?? existing.dueDate,
     input.notes !== undefined ? input.notes : existing.notes,
     nextStatus,
     completedAt,
-    id
-  );
-  return getReminderById(id);
+    id,
+  ];
+  if (farmId) params.push(farmId, farmId);
+  db.prepare(sql).run(...params);
+  return getReminderById(id, farmId);
 }
 
-export function deleteReminder(id: number): boolean {
+export function deleteReminder(id: number, farmId?: string): boolean {
   const db = getDb();
-  const res = db.prepare("DELETE FROM reminders WHERE id = ?").run(id);
-  return res.changes > 0;
+  const sql = `DELETE FROM reminders WHERE id = ?${farmId ? " AND (farm_id = ? OR (farm_id IS NULL AND EXISTS (SELECT 1 FROM animals a WHERE a.id = reminders.animal_id AND a.farm_id = ?)))" : ""}`;
+  const result = db.prepare(sql).run(...(farmId ? [id, farmId, farmId] : [id]));
+  return result.changes > 0;
 }
 
 export function getTimelineEvents(options?: {
   animalId?: number;
   limit?: number;
-}): TimelineEvent[] {
-  const health = listHealthRecords({ animalId: options?.animalId });
-  const milk = listMilkRecords({ animalId: options?.animalId });
-  const reminders = listReminders({ animalId: options?.animalId });
+}, farmId?: string): TimelineEvent[] {
+  const health = listHealthRecords({ animalId: options?.animalId }, farmId);
+  const milk = listMilkRecords({ animalId: options?.animalId }, farmId);
+  const reminders = listReminders({ animalId: options?.animalId }, farmId);
 
   const events: TimelineEvent[] = [];
 
@@ -887,11 +913,11 @@ export function getAnimalProfileData(animalId: number, farmId?: string): AnimalP
   if (!animal) return null;
 
   const today = getTodayISO();
-  const healthRecords = listHealthRecords({ animalId });
-  const milkRecords = listMilkRecords({ animalId });
-  const reminders = listReminders({ animalId });
-  const timeline = getTimelineEvents({ animalId });
-  const milkTrend14Days = getDailyMilkTrend(14, animalId);
+  const healthRecords = listHealthRecords({ animalId }, farmId);
+  const milkRecords = listMilkRecords({ animalId }, farmId);
+  const reminders = listReminders({ animalId }, farmId);
+  const timeline = getTimelineEvents({ animalId }, farmId);
+  const milkTrend14Days = getDailyMilkTrend(14, animalId, farmId);
 
   const totalMilkLitres =
     Math.round(milkRecords.reduce((s, r) => s + r.quantityLitres, 0) * 100) /
@@ -925,11 +951,11 @@ export function getAnimalProfileData(animalId: number, farmId?: string): AnimalP
   };
 }
 
-export function getDashboardData(): DashboardData {
+export function getDashboardData(farmId?: string): DashboardData {
   const db = getDb();
   const today = getTodayISO();
-  const settings = getFarmSettings();
-  const animals = listAnimals();
+  const settings = getFarmSettings(farmId);
+  const animals = listAnimals(undefined, farmId);
 
   const speciesMap = new Map<AnimalSpecies, number>();
   for (const a of animals) {
@@ -939,19 +965,27 @@ export function getDashboardData(): DashboardData {
     ([species, count]) => ({ species, count })
   );
 
+  const farmJoin = farmId ? "JOIN animals a ON a.id = m.animal_id" : "";
+  const farmFilter = farmId
+    ? " AND (m.farm_id = ? OR (m.farm_id IS NULL AND a.farm_id = ?))"
+    : "";
+  const farmParams = farmId ? [farmId, farmId] : [];
   const todayMilkRow = db
     .prepare(
-      `SELECT COALESCE(SUM(quantity_litres), 0) as total, COUNT(*) as entries
-       FROM milk_records WHERE record_date = ?`
+      `SELECT COALESCE(SUM(m.quantity_litres), 0) as total, COUNT(*) as entries
+       FROM milk_records m ${farmJoin}
+       WHERE m.record_date = ?${farmFilter}`
     )
-    .get(today) as { total: number; entries: number };
+    .get(today, ...farmParams) as { total: number; entries: number };
 
   const dailyTotals = db
     .prepare(
-      `SELECT record_date, SUM(quantity_litres) as total
-       FROM milk_records GROUP BY record_date`
+      `SELECT m.record_date, SUM(m.quantity_litres) as total
+       FROM milk_records m ${farmJoin}
+       ${farmId ? `WHERE (m.farm_id = ? OR (m.farm_id IS NULL AND a.farm_id = ?))` : ""}
+       GROUP BY m.record_date`
     )
-    .all() as Array<{ record_date: string; total: number }>;
+    .all(...farmParams) as Array<{ record_date: string; total: number }>;
 
   const totalRecordedMilkDays = dailyTotals.length;
   const recordedDaysAverageMilk =
@@ -963,19 +997,19 @@ export function getDashboardData(): DashboardData {
         ) / 10
       : null;
 
-  const allPendingReminders = listReminders({ status: "pending" });
+  const allPendingReminders = listReminders({ status: "pending" }, farmId);
   const overdueReminders = allPendingReminders.filter((r) => r.dueDate < today);
   const dueTodayReminders = allPendingReminders.filter(
     (r) => r.dueDate === today
   );
 
-  const recentHealthRecords = listHealthRecords({ limit: 8 });
+  const recentHealthRecords = listHealthRecords({ limit: 8 }, farmId);
   const recentHealthAlerts = recentHealthRecords.filter(
     (h) => h.isSerious || h.category === "Symptoms"
   ).length;
 
-  const milkTrend14Days = getDailyMilkTrend(14);
-  const recentActivity = getTimelineEvents({ limit: 12 });
+  const milkTrend14Days = getDailyMilkTrend(14, undefined, farmId);
+  const recentActivity = getTimelineEvents({ limit: 12 }, farmId);
 
   return {
     today,
@@ -1028,13 +1062,13 @@ export function saveAssistantTurn(input: {
   safetyNotice: string | null;
   actionStatus: "pending" | "confirmed" | "discarded" | null;
   pendingAction: PendingAssistantAction | null;
-}): number {
+}, farmId?: string): number {
   const db = getDb();
   const res = db
     .prepare(
       `INSERT INTO assistant_turns (
-        animal_id, user_text, cleaned_transcript, reply, language, intent, ai_mode, facts_json, safety_notice, action_status, pending_action_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        animal_id, user_text, cleaned_transcript, reply, language, intent, ai_mode, facts_json, safety_notice, action_status, pending_action_json, farm_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.animalId,
@@ -1047,7 +1081,8 @@ export function saveAssistantTurn(input: {
       JSON.stringify(input.facts),
       input.safetyNotice,
       input.actionStatus,
-      input.pendingAction ? JSON.stringify(input.pendingAction) : null
+      input.pendingAction ? JSON.stringify(input.pendingAction) : null,
+      farmId ?? null
     );
   return Number(res.lastInsertRowid);
 }
@@ -1061,18 +1096,19 @@ export function updateAssistantTurn(
     safetyNotice?: string | null;
     animalId?: number | null;
     pendingAction?: PendingAssistantAction | null;
-  }
+  },
+  farmId?: string
 ): void {
   const db = getDb();
   const row = db
-    .prepare("SELECT * FROM assistant_turns WHERE id = ?")
-    .get(id) as AssistantTurnRow | undefined;
+    .prepare(`SELECT * FROM assistant_turns WHERE id = ?${farmId ? " AND farm_id = ?" : ""}`)
+    .get(...(farmId ? [id, farmId] : [id])) as AssistantTurnRow | undefined;
   if (!row) return;
 
   db.prepare(
     `UPDATE assistant_turns
      SET action_status = ?, reply = ?, facts_json = ?, safety_notice = ?, animal_id = ?, pending_action_json = ?
-     WHERE id = ?`
+     WHERE id = ?${farmId ? " AND farm_id = ?" : ""}`
   ).run(
     patch.actionStatus !== undefined ? patch.actionStatus : row.action_status,
     patch.reply !== undefined ? patch.reply : row.reply,
@@ -1082,27 +1118,35 @@ export function updateAssistantTurn(
     patch.pendingAction !== undefined
       ? patch.pendingAction ? JSON.stringify(patch.pendingAction) : null
       : row.pending_action_json,
-    id
+    id,
+    ...(farmId ? [farmId] : [])
   );
 }
 
 export function listAssistantTurns(options?: {
   animalId?: number;
   limit?: number;
-}): StoredAssistantTurn[] {
+}, farmId?: string): StoredAssistantTurn[] {
   const db = getDb();
   const limit = Math.min(50, Math.max(1, options?.limit ?? 15));
-  const rows = (
-    options?.animalId
-      ? db
-          .prepare(
-            `SELECT * FROM assistant_turns WHERE animal_id = ? ORDER BY id DESC LIMIT ?`
-          )
-          .all(options.animalId, limit)
-      : db
-          .prepare(`SELECT * FROM assistant_turns ORDER BY id DESC LIMIT ?`)
-          .all(limit)
-  ) as AssistantTurnRow[];
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (farmId) {
+    where.push("farm_id = ?");
+    params.push(farmId);
+  }
+  if (options?.animalId) {
+    where.push("animal_id = ?");
+    params.push(options.animalId);
+  }
+  params.push(limit);
+  const rows = db
+    .prepare(
+      `SELECT * FROM assistant_turns
+       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+       ORDER BY id DESC LIMIT ?`
+    )
+    .all(...params) as AssistantTurnRow[];
 
   return rows.map((row) => {
     let facts: AssistantFact[] = [];
@@ -1123,7 +1167,7 @@ export function listAssistantTurns(options?: {
     return {
       id: row.id,
       animalId: row.animal_id,
-      matchedAnimal: row.animal_id ? getAnimalById(row.animal_id) : null,
+      matchedAnimal: row.animal_id ? getAnimalById(row.animal_id, farmId) : null,
       userText: row.user_text,
       cleanedTranscript: row.cleaned_transcript,
       reply: row.reply,
@@ -1139,11 +1183,19 @@ export function listAssistantTurns(options?: {
   });
 }
 
-export function clearAssistantTurns(animalId?: number): void {
+export function clearAssistantTurns(animalId?: number, farmId?: string): void {
   const db = getDb();
-  if (animalId) {
-    db.prepare("DELETE FROM assistant_turns WHERE animal_id = ?").run(animalId);
-  } else {
-    db.prepare("DELETE FROM assistant_turns").run();
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (farmId) {
+    where.push("farm_id = ?");
+    params.push(farmId);
   }
+  if (animalId) {
+    where.push("animal_id = ?");
+    params.push(animalId);
+  }
+  db.prepare(
+    `DELETE FROM assistant_turns ${where.length ? `WHERE ${where.join(" AND ")}` : ""}`
+  ).run(...params);
 }
