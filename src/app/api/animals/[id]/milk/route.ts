@@ -43,7 +43,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("milk:write");
     if (!auth.ok) return auth.response;
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);

@@ -72,7 +72,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("milk:write");
     if (!auth.ok) return auth.response;
     const body = (await request.json()) as Record<string, unknown>;
     const { data, error } = validateMilkInput(body);
