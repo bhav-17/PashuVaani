@@ -8,14 +8,14 @@ export interface DatabaseMigration {
 }
 
 export interface MigrationTransaction {
-  execute<Row extends Record<string, unknown> = Record<string, unknown>>(
+  execute<Row extends object = Record<string, unknown>>(
     sql: string,
     args?: TursoValue[]
   ): Promise<TursoQueryResult<Row>>;
 }
 
 export interface MigrationDatabase {
-  execute<Row extends Record<string, unknown> = Record<string, unknown>>(
+  execute<Row extends object = Record<string, unknown>>(
     sql: string,
     args?: TursoValue[]
   ): Promise<TursoQueryResult<Row>>;
