@@ -1,5 +1,5 @@
-import { getAppDatabase } from "@/lib/db/async-database";
-import type { HealthCategory, HealthRecord } from "@/types/animal";
+import { getAppDatabase } from "../db/async-database.ts";
+import type { HealthCategory, HealthRecord } from "../../types/animal.ts";
 
 interface HealthRow {
   id: number;
