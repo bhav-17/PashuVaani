@@ -16,7 +16,9 @@ export interface SqliteConnection {
   prepare(sql: string): SqliteStatement;
 }
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
+
+export const LEGACY_FARM_ID = "legacy-farm";
 
 // Demo data is enabled by default only in non-production environments.
 // Production must opt in explicitly so a fresh deployment never invents a herd.
@@ -147,6 +149,86 @@ function initializeSchema(db: SqliteConnection) {
     CREATE INDEX IF NOT EXISTS idx_assistant_turns_created
       ON assistant_turns(created_at DESC, id DESC);
   `);
+
+  // Additive tenancy foundation. Existing V1 data is assigned to one stable
+  // legacy farm so the transition never drops or silently reassigns records.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+      email_verified INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS farms (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      location TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS farm_members (
+      farm_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'owner'
+        CHECK (role IN ('owner', 'manager', 'worker', 'vet')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (farm_id, user_id),
+      FOREIGN KEY (farm_id) REFERENCES farms(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS farm_profiles (
+      farm_id TEXT PRIMARY KEY,
+      farmer_name TEXT NOT NULL DEFAULT '',
+      default_language TEXT NOT NULL DEFAULT 'en',
+      speech_enabled INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (farm_id) REFERENCES farms(id) ON DELETE CASCADE
+    );
+  `);
+
+  const ensureFarmIdColumn = (table: string) => {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (!columns.some((column) => column.name === 'farm_id')) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN farm_id TEXT REFERENCES farms(id)`);
+    }
+  };
+
+  const farmOwnedTables = ['animals', 'health_records', 'milk_records', 'reminders', 'assistant_turns'];
+  for (const table of farmOwnedTables) ensureFarmIdColumn(table);
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare(`INSERT OR IGNORE INTO farms (id, name, location)
+      SELECT ?, farm_name, village_location FROM farm_settings WHERE id = 1`).run(LEGACY_FARM_ID);
+    db.prepare(`INSERT OR IGNORE INTO farms (id, name, location) VALUES (?, 'My Farm', '')`).run(LEGACY_FARM_ID);
+
+    for (const table of farmOwnedTables) {
+      db.prepare(`UPDATE ${table} SET farm_id = ? WHERE farm_id IS NULL`).run(LEGACY_FARM_ID);
+    }
+
+    db.prepare(`INSERT OR IGNORE INTO farm_profiles (farm_id, farmer_name, default_language, speech_enabled)
+      SELECT ?, farmer_name, default_language, speech_enabled FROM farm_settings WHERE id = 1`).run(LEGACY_FARM_ID);
+    db.prepare('INSERT OR IGNORE INTO farm_profiles (farm_id) VALUES (?)').run(LEGACY_FARM_ID);
+
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_animals_farm_id ON animals(farm_id, id);
+      CREATE INDEX IF NOT EXISTS idx_health_farm_id ON health_records(farm_id, record_date DESC);
+      CREATE INDEX IF NOT EXISTS idx_milk_farm_id ON milk_records(farm_id, record_date DESC);
+      CREATE INDEX IF NOT EXISTS idx_reminders_farm_id ON reminders(farm_id, due_date ASC);
+      CREATE INDEX IF NOT EXISTS idx_assistant_farm_id ON assistant_turns(farm_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_farm_members_user ON farm_members(user_id, farm_id);
+    `);
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
 
   // Additive migration for pending assistant actions in existing local databases.
   const assistantColumns = db
