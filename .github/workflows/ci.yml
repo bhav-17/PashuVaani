@@ -44,6 +44,9 @@ jobs:
         run: docker compose build
 
       - name: Start app with Docker Compose (no .env or API keys)
+        env:
+          # CI uses HTTP on localhost; production defaults to Secure cookies.
+          PASHUVAANI_COOKIE_SECURE: "false"
         run: docker compose up -d
 
       - name: Smoke-test health API and main screen
@@ -60,6 +63,9 @@ jobs:
           grep -q '"status":"ok"' /tmp/pashuvaani-health.json
           curl --fail --silent http://127.0.0.1:3000/ > /tmp/pashuvaani-home.html
           grep -qi 'PashuVaani' /tmp/pashuvaani-home.html
+
+      - name: Verify cross-farmer API isolation
+        run: bash scripts/smoke-tenant-isolation.sh
 
       - name: Show container logs on failure
         if: failure()
