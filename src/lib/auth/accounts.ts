@@ -96,3 +96,22 @@ export function findUserForLogin(email: string): LoginUser | null {
     emailVerified: Boolean(row.email_verified),
   };
 }
+
+export interface UserFarmMembership {
+  id: string;
+  name: string;
+  location: string;
+  role: "owner" | "manager" | "worker" | "vet";
+}
+
+export function listUserFarms(userId: string): UserFarmMembership[] {
+  return getDb()
+    .prepare(
+      `SELECT f.id, f.name, f.location, fm.role
+       FROM farm_members fm
+       JOIN farms f ON f.id = fm.farm_id
+       WHERE fm.user_id = ?
+       ORDER BY f.created_at ASC, f.name COLLATE NOCASE ASC`
+    )
+    .all(userId) as UserFarmMembership[];
+}
