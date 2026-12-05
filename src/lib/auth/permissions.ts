@@ -29,7 +29,7 @@ const ROLE_PERMISSIONS: Record<FarmRole, readonly FarmPermission[]> = {
     "animals:read", "animals:write",
     "milk:read", "milk:write",
     "health:read", "health:write", "health:delete",
-    "reminders:read", "reminders:write",
+    "reminders:read", "reminders:write", "reminders:delete",
     "settings:read", "settings:write",
     "assistant:use",
   ],
