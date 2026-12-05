@@ -18,15 +18,17 @@ export function recordDailyMilk(input: {
   quantityLitres: number;
   notes: string | null;
   replaceExisting?: boolean;
+  farmId?: string;
 }): RecordMilkOutcome {
-  const animal = getAnimalById(input.animalId);
+  const animal = getAnimalById(input.animalId, input.farmId);
   if (!animal) {
     return { status: "not_found", error: "Animal not found." };
   }
 
   const existing = getMilkRecordByAnimalAndDate(
     input.animalId,
-    input.recordDate
+    input.recordDate,
+    input.farmId
   );
 
   if (existing && !input.replaceExisting) {
@@ -37,7 +39,7 @@ export function recordDailyMilk(input: {
     const updated = updateMilkRecord(existing.id, {
       quantityLitres: input.quantityLitres,
       notes: input.notes,
-    });
+    }, input.farmId);
     return { status: "updated", record: updated! };
   }
 
@@ -46,6 +48,6 @@ export function recordDailyMilk(input: {
     recordDate: input.recordDate,
     quantityLitres: input.quantityLitres,
     notes: input.notes,
-  });
+  }, input.farmId);
   return { status: "created", record: created };
 }
