@@ -31,7 +31,7 @@ export function createAccount(input: NewAccountInput): CreatedAccount | null {
   if (existing) return null;
 
   const userId = randomUUID();
-  let farmId = randomUUID();
+  let farmId: string = randomUUID();
 
   db.exec("BEGIN IMMEDIATE");
   try {
