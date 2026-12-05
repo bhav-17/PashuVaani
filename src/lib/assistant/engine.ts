@@ -643,7 +643,7 @@ export async function interpretAssistantMessage(params: {
     const pendingCount = listReminders({
       animalId: animal.id,
       status: "pending",
-    }).length;
+    }, params.farmId).length;
     const milk = listMilkRecords({ animalId: animal.id, limit: 1 }, params.farmId);
     const health = listHealthRecords({ animalId: animal.id, limit: 1 }, params.farmId);
 
