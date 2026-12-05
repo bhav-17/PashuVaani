@@ -48,4 +48,6 @@ test("role permission lists are immutable from the caller's perspective", () => 
   const permissions = getFarmPermissions("worker");
   assert.ok(permissions.includes("milk:write"));
   assert.ok(!permissions.includes("settings:write"));
+  permissions.push("settings:write");
+  assert.ok(!getFarmPermissions("worker").includes("settings:write"));
 });
