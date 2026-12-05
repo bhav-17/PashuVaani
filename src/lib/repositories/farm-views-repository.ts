@@ -1,11 +1,11 @@
-import { formatShortDate, getTodayISO } from "@/lib/dates";
-import { getAppDatabase } from "@/lib/db/async-database";
+import { formatShortDate, getTodayISO } from "../dates.ts";
+import { getAppDatabase } from "../db/async-database.ts";
 import type {
   AnimalProfileData,
   AnimalSpecies,
   DashboardData,
   TimelineEvent,
-} from "@/types/animal";
+} from "../../types/animal.ts";
 import { getAnimalByIdAsync, listAnimalsAsync } from "./animals-repository";
 import { getFarmSettingsAsync } from "./settings-repository";
 import { listHealthRecordsAsync } from "./health-repository";
