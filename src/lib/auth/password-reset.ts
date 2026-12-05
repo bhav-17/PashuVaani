@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { getAppDatabase } from "@/lib/db/async-database";
+import { getAppDatabase } from "../db/async-database.ts";
 import { getDb } from "../db.ts";
 
 export const PASSWORD_RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
