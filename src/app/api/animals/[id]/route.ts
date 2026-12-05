@@ -6,7 +6,7 @@ import {
   parsePositiveInt,
   serverError,
 } from "@/lib/http";
-import { getAnimalProfileData } from "@/lib/repositories/farm-repository";
+import { getAnimalProfileDataAsync } from "@/lib/repositories/farm-views-repository";
 import {
   deleteAnimalAsync,
   getAnimalByTagAsync,
@@ -27,7 +27,7 @@ export async function GET(
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
     if (!id) return badRequest("Invalid animal ID.");
-    const profile = getAnimalProfileData(id, auth.context.farm.id);
+    const profile = await getAnimalProfileDataAsync(id, auth.context.farm.id);
     if (!profile) return notFound("Animal not found.");
     return ok(profile);
   } catch (err) {

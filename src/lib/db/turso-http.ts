@@ -161,14 +161,9 @@ export class TursoHttpClient {
       stmt: { sql, args: args.map(toHranaValue), want_rows: true },
     };
     const { response } = await this.pipeline(null, [statement, { type: "close" }]);
-    const result = response.results[0];
-    if (!result || result.type !== "ok" || result.response.type !== "execute") {
-      if (result?.type === "error") {
-        throw new TursoHttpError(result.error.message ?? "Turso could not execute the SQL statement.", result.error.code);
-      }
-      throw new TursoHttpError("Turso did not return a statement result.");
-    }
-    return this.mapResult<Row>(result.response.result);
+    const result = this.requireExecuteResult(response, "execute the SQL statement");
+    this.requireSuccessfulClose(response);
+    return this.mapResult<Row>(result);
   }
 
   async transaction<T>(work: (transaction: {
@@ -184,10 +179,7 @@ export class TursoHttpClient {
     ]);
     baton = begin.response.baton;
     baseUrl = begin.baseUrl;
-    const beginResult = begin.response.results[0];
-    if (beginResult?.type === "error") {
-      throw new TursoHttpError(beginResult.error.message ?? "Turso could not begin a transaction.", beginResult.error.code);
-    }
+    this.requireExecuteResult(begin.response, "begin a transaction");
     if (!baton) throw new TursoHttpError("Turso did not keep the transaction stream open.");
 
     const tx = {
@@ -215,10 +207,12 @@ export class TursoHttpClient {
     try {
       const value = await work(tx);
       if (!baton) throw new TursoHttpError("The Turso transaction stream closed unexpectedly.");
-      await this.pipeline(baton, [
+      const committed = await this.pipeline(baton, [
         { type: "execute", stmt: { sql: "COMMIT", args: [], want_rows: false } },
         { type: "close" },
       ], baseUrl);
+      this.requireExecuteResult(committed.response, "commit the transaction");
+      this.requireSuccessfulClose(committed.response);
       baton = null;
       return value;
     } catch (error) {
