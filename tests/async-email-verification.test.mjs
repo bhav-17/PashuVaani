@@ -37,9 +37,10 @@ test("issues only hashed, expiring verification tokens and invalidates older unu
     assert.equal(first.expiresAt, new Date(1_000 + EMAIL_VERIFICATION_TOKEN_TTL_MS).toISOString());
     assert.notEqual(first.token, second.token);
     const rows = await database.queryAll("SELECT token_hash, consumed_at FROM email_verification_tokens");
-    assert.equal(rows.length, 2);
-    assert.ok(rows.every((row) => row.token_hash !== first.token && row.token_hash !== second.token));
-    assert.equal(rows.filter((row) => row.consumed_at === null).length, 1);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].token_hash === first.token, false);
+    assert.equal(rows[0].token_hash === second.token, false);
+    assert.equal(rows[0].consumed_at, null);
   } finally {
     connection.close();
   }
@@ -70,15 +71,13 @@ test("rejects expired, unknown, and oversized tokens without changing the user",
   }
 });
 
-test("rolls back token consumption if the referenced account is missing", async () => {
+test("rejects a token after account deletion cascades its token record", async () => {
   const { connection, database } = setup();
   try {
     const issued = await createEmailVerificationTokenAsync("user-1", 1_000, database);
     await database.execute("DELETE FROM users WHERE id = 'user-1'");
-    await assert.rejects(
-      () => consumeEmailVerificationTokenAsync(issued.token, 2_000, database),
-      /missing user/
-    );
+    assert.equal(await consumeEmailVerificationTokenAsync(issued.token, 2_000, database), false);
+    assert.equal((await database.queryOne("SELECT COUNT(*) AS count FROM email_verification_tokens")).count, 0);
   } finally {
     connection.close();
   }
