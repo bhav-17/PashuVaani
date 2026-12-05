@@ -4,6 +4,7 @@ import { INITIAL_TURSO_SCHEMA } from "../src/lib/db/migrations/0001_initial_sche
 import { runTursoMigrations } from "../src/lib/db/migrations.ts";
 import { importSqliteToTurso } from "../src/lib/db/sqlite-to-turso.ts";
 import { getTursoClient } from "../src/lib/db/turso-client.ts";
+import { createTursoDatabase } from "../src/lib/db/async-database.ts";
 import { getDatabaseConfig } from "../src/lib/db/config.ts";
 
 async function main() {
@@ -21,7 +22,7 @@ async function main() {
   try {
     const client = getTursoClient();
     await runTursoMigrations(client, [INITIAL_TURSO_SCHEMA]);
-    const result = await importSqliteToTurso(source, client);
+    const result = await importSqliteToTurso(source, createTursoDatabase(client));
     const imported = result.imported.reduce((sum, item) => sum + item.rows, 0);
     const skipped = result.skipped.reduce((sum, item) => sum + item.rows, 0);
     process.stdout.write(
