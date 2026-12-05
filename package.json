@@ -11,7 +11,8 @@
     "test": "node --experimental-strip-types --experimental-default-type=module --test tests/*.test.mjs",
     "db:migrate:turso": "node --experimental-strip-types --experimental-default-type=module scripts/migrate-turso.ts",
     "db:backup:sqlite": "node --experimental-strip-types --experimental-default-type=module scripts/backup-sqlite.ts",
-    "db:verify:turso": "node --experimental-strip-types --experimental-default-type=module scripts/verify-turso-migration.ts"
+    "db:verify:turso": "node --experimental-strip-types --experimental-default-type=module scripts/verify-turso-migration.ts",
+    "db:import:turso": "node --experimental-strip-types --experimental-default-type=module scripts/import-sqlite-to-turso.ts"
   },
   "dependencies": {
     "lucide-react": "^1.83.0",
