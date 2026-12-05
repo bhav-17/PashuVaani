@@ -1,20 +1,51 @@
-import crypto from "node:crypto";
-import fs from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { badRequest, created, serverError } from "@/lib/http";
+import { requireFarmContext } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
-const MAX_BYTES = 6 * 1024 * 1024; // 6 MB
-const MIME_TO_EXT: Record<string, string> = {
-  "image/jpeg": ".jpg",
-  "image/jpg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-};
+const MAX_BYTES = 6 * 1024 * 1024;
+
+function detectImage(bytes: Buffer): { mime: string; extension: string } | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { mime: "image/jpeg", extension: ".jpg" };
+  }
+  if (
+    bytes.length >= 8 &&
+    bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
+    return { mime: "image/png", extension: ".png" };
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes.toString("ascii", 0, 4) === "RIFF" &&
+    bytes.toString("ascii", 8, 12) === "WEBP"
+  ) {
+    return { mime: "image/webp", extension: ".webp" };
+  }
+  return null;
+}
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireFarmContext();
+    if (!auth.ok) return auth.response;
+
+    const allowLocalUploads =
+      process.env.NODE_ENV !== "production" ||
+      process.env.PASHUVAANI_ALLOW_LOCAL_UPLOADS?.trim().toLowerCase() === "true";
+    if (!allowLocalUploads) {
+      return Response.json(
+        {
+          error: "Persistent image storage is not configured for this deployment.",
+          code: "UPLOAD_STORAGE_NOT_CONFIGURED",
+        },
+        { status: 503 }
+      );
+    }
+
     const formData = await request.formData();
     const file = formData.get("file");
 
@@ -25,23 +56,28 @@ export async function POST(request: Request) {
       return badRequest("Image must be 6 MB or smaller.");
     }
 
-    const ext = MIME_TO_EXT[file.type.toLowerCase()];
-    if (!ext) {
-      return badRequest("Supported formats are JPEG, PNG, and WebP.");
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const detected = detectImage(bytes);
+    const declaredType = file.type.toLowerCase() === "image/jpg" ? "image/jpeg" : file.type.toLowerCase();
+    if (!detected || detected.mime !== declaredType) {
+      return badRequest("The file contents must match a JPEG, PNG, or WebP image.");
     }
 
-    const uploadsDir = path.resolve(process.cwd(), "public", "uploads");
-    if (!fs.existsSync(uploadsDir)) {
-      fs.mkdirSync(uploadsDir, { recursive: true });
-    }
+    // Hash the server-derived farm ID for a safe, non-guessable directory name.
+    const farmDirectory = createHash("sha256")
+      .update(auth.context.farm.id)
+      .digest("hex")
+      .slice(0, 32);
+    const filename = `animal-${randomUUID()}${detected.extension}`;
+    const uploadsRoot = path.resolve(process.cwd(), "public", "uploads", farmDirectory);
+    await mkdir(uploadsRoot, { recursive: true });
+    await writeFile(path.join(uploadsRoot, filename), bytes, { flag: "wx" });
 
-    const filename = `animal-${Date.now()}-${crypto.randomBytes(4).toString("hex")}${ext}`;
-    const fullPath = path.join(uploadsDir, filename);
-    const arrayBuffer = await file.arrayBuffer();
-    fs.writeFileSync(fullPath, Buffer.from(arrayBuffer));
-
-    return created({ url: `/uploads/${filename}` });
-  } catch (err) {
-    return serverError(err, "Failed to upload photograph.");
+    return created({
+      url: `/uploads/${farmDirectory}/${filename}`,
+      storage: "local",
+    });
+  } catch (error) {
+    return serverError(error, "Failed to upload photograph.");
   }
 }
