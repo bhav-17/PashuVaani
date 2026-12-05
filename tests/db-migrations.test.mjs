@@ -63,12 +63,24 @@ test("creates the tenant foundation tables", () => {
   assert.ok(names.includes("farm_profiles"));
   assert.ok(names.includes("user_sessions"));
   assert.ok(names.includes("password_reset_tokens"));
+  assert.ok(names.includes("email_verification_tokens"));
 });
 
 test("adds password storage to users without requiring an existing account", () => {
   const columns = db.prepare("PRAGMA table_info(users)").all().map((column) => column.name);
   assert.ok(columns.includes("password_hash"));
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM users").get()).count, 0);
+});
+
+test("creates expiring, single-use email verification token storage", () => {
+  const columns = db.prepare("PRAGMA table_info(email_verification_tokens)").all().map((column) => column.name);
+  assert.ok(columns.includes("user_id"));
+  assert.ok(columns.includes("token_hash"));
+  assert.ok(columns.includes("expires_at"));
+  assert.ok(columns.includes("consumed_at"));
+
+  const foreignKeys = db.prepare("PRAGMA foreign_key_list(email_verification_tokens)").all();
+  assert.ok(foreignKeys.some((key) => key.table === "users" && key.from === "user_id"));
 });
 
 test("stores an active farm reference on each user session", () => {
