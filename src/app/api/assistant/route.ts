@@ -16,25 +16,9 @@ import {
 } from "@/lib/repositories/farm-repository";
 import type { PendingAssistantAction } from "@/types/animal";
 import { requireFarmPermission } from "@/lib/auth/guards";
-import { hasFarmPermission, type FarmPermission } from "@/lib/auth/permissions";
+import { canExecuteAssistantAction } from "@/lib/auth/permissions";
 
 export const runtime = "nodejs";
-
-const ACTION_PERMISSION: Record<PendingAssistantAction["type"], FarmPermission> = {
-  log_health: "health:write",
-  log_milk: "milk:write",
-  create_reminder: "reminders:write",
-};
-
-function canExecuteAction(
-  role: "owner" | "manager" | "worker" | "vet",
-  action: unknown
-): action is PendingAssistantAction {
-  if (!action || typeof action !== "object" || !("type" in action)) return false;
-  const type = (action as { type?: unknown }).type;
-  if (type !== "log_health" && type !== "log_milk" && type !== "create_reminder") return false;
-  return hasFarmPermission(role, ACTION_PERMISSION[type]);
-}
 
 export async function GET() {
   try {
@@ -72,7 +56,7 @@ export async function POST(request: Request) {
     }
 
     if (typeof body.updatePendingTurnId === "number" && body.updatePendingTurnId > 0) {
-      if (!canExecuteAction(auth.context.farm.role, body.pendingAction)) {
+      if (!canExecuteAssistantAction(auth.context.farm.role, (body.pendingAction as { type?: unknown }).type)) {
         return NextResponse.json(
           { error: "You do not have permission to prepare this assistant action." },
           { status: 403 }
@@ -80,12 +64,12 @@ export async function POST(request: Request) {
       }
       updateAssistantTurn(body.updatePendingTurnId, {
         actionStatus: "pending",
-        pendingAction: body.pendingAction,
+        pendingAction: body.pendingAction as PendingAssistantAction,
       }, auth.context.farm.id);
       return ok({ updated: true });
     }
     if (body.confirmAction && typeof body.confirmAction === "object") {
-      if (!canExecuteAction(auth.context.farm.role, body.confirmAction)) {
+      if (!canExecuteAssistantAction(auth.context.farm.role, (body.confirmAction as { type?: unknown }).type)) {
         return NextResponse.json(
           { error: "You do not have permission to execute this assistant action." },
           { status: 403 }
