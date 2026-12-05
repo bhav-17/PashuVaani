@@ -1,6 +1,6 @@
-import { getTodayISO } from "@/lib/dates";
-import { getAppDatabase, type AsyncDatabase } from "@/lib/db/async-database";
-import type { Animal, AnimalSpecies, AnimalWithSummary } from "@/types/animal";
+import { getTodayISO } from "../dates.ts";
+import { getAppDatabase, type AsyncDatabase } from "../db/async-database.ts";
+import type { Animal, AnimalSpecies, AnimalWithSummary } from "../../types/animal.ts";
 
 interface AnimalRow {
   id: number;
