@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
-import { findUserForLogin } from "@/lib/auth/accounts";
-import { createPasswordResetToken } from "@/lib/auth/password-reset";
+import { findUserForLoginAsync } from "@/lib/auth/async-accounts";
+import { createPasswordResetTokenAsync } from "@/lib/auth/async-password-reset";
 import { sendTransactionalEmail } from "@/lib/email/resend";
-import { consumeAuthRateLimit, getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/rate-limit";
+import { consumeAuthRateLimitAsync, getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/async-rate-limit";
 import { badRequest } from "@/lib/http";
 
 export const runtime = "nodejs";
@@ -23,12 +22,10 @@ function escapeHtml(value: string): string {
 }
 
 export async function POST(request: Request) {
-  const db = getDb();
-  const limit = consumeAuthRateLimit(
+  const limit = await consumeAuthRateLimitAsync(
     getAuthRateLimitKey(request, "password-reset"),
     4,
-    60 * 60 * 1000,
-    db
+    60 * 60 * 1000
   );
   if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
 
@@ -55,9 +52,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Email delivery is temporarily unavailable." }, { status: 503 });
   }
 
-  const user = findUserForLogin(email);
+  const user = await findUserForLoginAsync(email);
   if (user?.emailVerified) {
-    const reset = createPasswordResetToken(user.id);
+    const reset = await createPasswordResetTokenAsync(user.id);
     const resetUrl = new URL("/reset-password", appUrl);
     resetUrl.searchParams.set("token", reset.token);
     try {
