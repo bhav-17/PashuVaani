@@ -7,6 +7,7 @@ services:
       - "3000:3000"
     environment:
       - NODE_ENV=production
+      - PASHUVAANI_COOKIE_SECURE=${PASHUVAANI_COOKIE_SECURE:-true}
       - PORT=3000
       - HOSTNAME=0.0.0.0
       - PASHUVAANI_DB_PATH=/app/data/pashuvaani.db
