@@ -28,7 +28,7 @@ export async function GET(
     if (!id) return badRequest("Invalid animal ID.");
     const animal = getAnimalById(id, auth.context.farm.id);
     if (!animal) return notFound("Animal not found.");
-    const records = listHealthRecords({ animalId: id });
+    const records = listHealthRecords({ animalId: id }, auth.context.farm.id);
     return ok({ animal, records });
   } catch (err) {
     return serverError(err);
@@ -52,7 +52,7 @@ export async function POST(
     const { data, error } = validateHealthInput({ ...body, animalId: id });
     if (error || !data) return badRequest(error ?? "Invalid health entry.");
 
-    const record = createHealthRecord(data);
+    const record = createHealthRecord(data, auth.context.farm.id);
     return created({ record });
   } catch (err) {
     return serverError(err);
