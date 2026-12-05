@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { getAppDatabase } from "@/lib/db/async-database";
+import { getAppDatabase } from "../db/async-database.ts";
 import type { SqliteConnection } from "@/lib/db";
 
 export interface RateLimitResult {
