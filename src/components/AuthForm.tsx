@@ -146,6 +146,14 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         </form>
         )}
 
+        {!isRegister && (
+          <div className="mt-4 text-right">
+            <Link href="/forgot-password" className="text-sm font-semibold text-[var(--accent)] underline-offset-4 hover:underline">
+              Forgot your password?
+            </Link>
+          </div>
+        )}
+
         <p className="mt-6 text-center text-sm text-[var(--ink-secondary)]">
           {isRegister ? "Already have an account?" : "New to PashuVaani?"}{" "}
           <Link
