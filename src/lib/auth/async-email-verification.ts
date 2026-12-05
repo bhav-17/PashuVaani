@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { getAppDatabase, type AsyncDatabase } from "@/lib/db/async-database";
+import { getAppDatabase, type AsyncDatabase } from "../db/async-database.ts";
 
 export const EMAIL_VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 
