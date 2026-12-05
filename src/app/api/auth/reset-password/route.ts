@@ -1,18 +1,16 @@
 import { NextResponse } from "next/server";
 import { hashPassword } from "@/lib/auth/password";
-import { consumePasswordResetToken } from "@/lib/auth/password-reset";
-import { consumeAuthRateLimit, getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/rate-limit";
-import { getDb } from "@/lib/db";
+import { consumePasswordResetTokenAsync } from "@/lib/auth/async-password-reset";
+import { consumeAuthRateLimitAsync, getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/async-rate-limit";
 import { badRequest } from "@/lib/http";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const limit = consumeAuthRateLimit(
+  const limit = await consumeAuthRateLimitAsync(
     getAuthRateLimitKey(request, "password-reset-submit"),
     8,
-    60 * 60 * 1000,
-    getDb()
+    60 * 60 * 1000
   );
   if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
 
@@ -30,7 +28,7 @@ export async function POST(request: Request) {
     return badRequest("Password must be between 12 and 128 characters.");
   }
 
-  const updated = consumePasswordResetToken(token, hashPassword(password));
+  const updated = await consumePasswordResetTokenAsync(token, hashPassword(password));
   if (!updated) {
     return badRequest("This password reset link is invalid or has expired.");
   }
