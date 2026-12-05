@@ -5,8 +5,8 @@ import type { TursoValue } from "./turso-http.ts";
 
 export interface SqliteSource {
   prepare(sql: string): {
-    all(...args: unknown[]): unknown[];
-    get(...args: unknown[]): unknown;
+    all(): unknown[];
+    get(...args: string[]): unknown;
   };
 }
 
