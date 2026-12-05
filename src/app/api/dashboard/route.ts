@@ -8,7 +8,7 @@ export async function GET() {
   try {
     const auth = await requireFarmPermission("settings:read");
     if (!auth.ok) return auth.response;
-    return ok(getDashboardData(auth.context.farm.id));
+    return ok(await getDashboardDataAsync(auth.context.farm.id));
   } catch (err) {
     return serverError(err);
   }
