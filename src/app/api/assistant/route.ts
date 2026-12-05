@@ -45,7 +45,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("assistant:use");
     if (!auth.ok) return auth.response;
     const body = (await request.json()) as Record<string, unknown>;
     const language = normalizeLanguageCode(body.language);
