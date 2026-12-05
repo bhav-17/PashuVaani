@@ -6,10 +6,10 @@ import {
   serverError,
 } from "@/lib/http";
 import {
-  createAnimal,
-  getAnimalByTag,
-  listAnimals,
-} from "@/lib/repositories/farm-repository";
+  createAnimalAsync,
+  getAnimalByTagAsync,
+  listAnimalsAsync,
+} from "@/lib/repositories/animals-repository";
 import { validateAnimalInput } from "@/lib/validation";
 import { requireFarmContext } from "@/lib/auth/guards";
 
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search") ?? undefined;
     const species = searchParams.get("species") ?? undefined;
-    const animals = listAnimals({ search, species }, auth.context.farm.id);
+    const animals = await listAnimalsAsync({ search, species }, auth.context.farm.id);
     return ok({ animals });
   } catch (err) {
     return serverError(err);
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     if (error || !data) {
       return badRequest(error ?? "Invalid animal details.");
     }
-    const duplicate = getAnimalByTag(data.tagNumber, auth.context.farm.id);
+    const duplicate = await getAnimalByTagAsync(data.tagNumber, auth.context.farm.id);
     if (duplicate) {
       return conflict(
         `Tag number ${data.tagNumber} is already registered to ${duplicate.name}.`,
