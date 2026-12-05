@@ -165,11 +165,16 @@ function mapReminder(r: ReminderRow): Reminder {
   };
 }
 
-export function getFarmSettings(): FarmSettings {
+export function getFarmSettings(farmId?: string): FarmSettings {
   const db = getDb();
-  const row = db
-    .prepare("SELECT * FROM farm_settings WHERE id = 1")
-    .get() as SettingsRow;
+  const row = farmId
+    ? (db.prepare(
+        `SELECT f.name AS farm_name, fp.farmer_name, f.location AS village_location,
+                fp.default_language, fp.speech_enabled, fp.updated_at
+         FROM farms f JOIN farm_profiles fp ON fp.farm_id = f.id
+         WHERE f.id = ?`
+      ).get(farmId) as SettingsRow)
+    : (db.prepare("SELECT * FROM farm_settings WHERE id = 1").get() as SettingsRow);
   return {
     farmName: row.farm_name,
     farmerName: row.farmer_name,
@@ -186,8 +191,20 @@ export function updateFarmSettings(input: {
   villageLocation: string;
   defaultLanguage: LanguageCode;
   speechEnabled: boolean;
-}): FarmSettings {
+}, farmId?: string): FarmSettings {
   const db = getDb();
+  if (farmId) {
+    db.prepare(
+      "UPDATE farms SET name = ?, location = ?, updated_at = datetime('now') WHERE id = ?"
+    ).run(input.farmName, input.villageLocation, farmId);
+    db.prepare(
+      `UPDATE farm_profiles
+       SET farmer_name = ?, default_language = ?, speech_enabled = ?, updated_at = datetime('now')
+       WHERE farm_id = ?`
+    ).run(input.farmerName, input.defaultLanguage, input.speechEnabled ? 1 : 0, farmId);
+    return getFarmSettings(farmId);
+  }
+
   db.prepare(
     `UPDATE farm_settings
      SET farm_name = ?, farmer_name = ?, village_location = ?, default_language = ?, speech_enabled = ?, updated_at = datetime('now')
@@ -807,10 +824,10 @@ export function deleteReminder(id: number, farmId?: string): boolean {
 export function getTimelineEvents(options?: {
   animalId?: number;
   limit?: number;
-}): TimelineEvent[] {
-  const health = listHealthRecords({ animalId: options?.animalId });
-  const milk = listMilkRecords({ animalId: options?.animalId });
-  const reminders = listReminders({ animalId: options?.animalId });
+}, farmId?: string): TimelineEvent[] {
+  const health = listHealthRecords({ animalId: options?.animalId }, farmId);
+  const milk = listMilkRecords({ animalId: options?.animalId }, farmId);
+  const reminders = listReminders({ animalId: options?.animalId }, farmId);
 
   const events: TimelineEvent[] = [];
 
@@ -896,11 +913,11 @@ export function getAnimalProfileData(animalId: number, farmId?: string): AnimalP
   if (!animal) return null;
 
   const today = getTodayISO();
-  const healthRecords = listHealthRecords({ animalId });
-  const milkRecords = listMilkRecords({ animalId });
-  const reminders = listReminders({ animalId });
-  const timeline = getTimelineEvents({ animalId });
-  const milkTrend14Days = getDailyMilkTrend(14, animalId);
+  const healthRecords = listHealthRecords({ animalId }, farmId);
+  const milkRecords = listMilkRecords({ animalId }, farmId);
+  const reminders = listReminders({ animalId }, farmId);
+  const timeline = getTimelineEvents({ animalId }, farmId);
+  const milkTrend14Days = getDailyMilkTrend(14, animalId, farmId);
 
   const totalMilkLitres =
     Math.round(milkRecords.reduce((s, r) => s + r.quantityLitres, 0) * 100) /
@@ -934,11 +951,11 @@ export function getAnimalProfileData(animalId: number, farmId?: string): AnimalP
   };
 }
 
-export function getDashboardData(): DashboardData {
+export function getDashboardData(farmId?: string): DashboardData {
   const db = getDb();
   const today = getTodayISO();
-  const settings = getFarmSettings();
-  const animals = listAnimals();
+  const settings = getFarmSettings(farmId);
+  const animals = listAnimals(undefined, farmId);
 
   const speciesMap = new Map<AnimalSpecies, number>();
   for (const a of animals) {
@@ -948,19 +965,27 @@ export function getDashboardData(): DashboardData {
     ([species, count]) => ({ species, count })
   );
 
+  const farmJoin = farmId ? "JOIN animals a ON a.id = m.animal_id" : "";
+  const farmFilter = farmId
+    ? " AND (m.farm_id = ? OR (m.farm_id IS NULL AND a.farm_id = ?))"
+    : "";
+  const farmParams = farmId ? [farmId, farmId] : [];
   const todayMilkRow = db
     .prepare(
-      `SELECT COALESCE(SUM(quantity_litres), 0) as total, COUNT(*) as entries
-       FROM milk_records WHERE record_date = ?`
+      `SELECT COALESCE(SUM(m.quantity_litres), 0) as total, COUNT(*) as entries
+       FROM milk_records m ${farmJoin}
+       WHERE m.record_date = ?${farmFilter}`
     )
-    .get(today) as { total: number; entries: number };
+    .get(today, ...farmParams) as { total: number; entries: number };
 
   const dailyTotals = db
     .prepare(
-      `SELECT record_date, SUM(quantity_litres) as total
-       FROM milk_records GROUP BY record_date`
+      `SELECT m.record_date, SUM(m.quantity_litres) as total
+       FROM milk_records m ${farmJoin}
+       ${farmId ? `WHERE (m.farm_id = ? OR (m.farm_id IS NULL AND a.farm_id = ?))` : ""}
+       GROUP BY m.record_date`
     )
-    .all() as Array<{ record_date: string; total: number }>;
+    .all(...farmParams) as Array<{ record_date: string; total: number }>;
 
   const totalRecordedMilkDays = dailyTotals.length;
   const recordedDaysAverageMilk =
@@ -972,19 +997,19 @@ export function getDashboardData(): DashboardData {
         ) / 10
       : null;
 
-  const allPendingReminders = listReminders({ status: "pending" });
+  const allPendingReminders = listReminders({ status: "pending" }, farmId);
   const overdueReminders = allPendingReminders.filter((r) => r.dueDate < today);
   const dueTodayReminders = allPendingReminders.filter(
     (r) => r.dueDate === today
   );
 
-  const recentHealthRecords = listHealthRecords({ limit: 8 });
+  const recentHealthRecords = listHealthRecords({ limit: 8 }, farmId);
   const recentHealthAlerts = recentHealthRecords.filter(
     (h) => h.isSerious || h.category === "Symptoms"
   ).length;
 
-  const milkTrend14Days = getDailyMilkTrend(14);
-  const recentActivity = getTimelineEvents({ limit: 12 });
+  const milkTrend14Days = getDailyMilkTrend(14, undefined, farmId);
+  const recentActivity = getTimelineEvents({ limit: 12 }, farmId);
 
   return {
     today,
