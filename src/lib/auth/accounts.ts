@@ -133,3 +133,98 @@ export function listUserFarms(userId: string): UserFarmMembership[] {
     )
     .all(userId) as UserFarmMembership[];
 }
+
+import { getAppDatabase } from "@/lib/db/async-database";
+
+export async function createAccountAsync(
+  input: NewAccountInput
+): Promise<CreatedAccount | null> {
+  const userId = randomUUID();
+  return getAppDatabase().transaction(async (transaction) => {
+    const existing = await transaction.queryOne<{ id: string }>(
+      "SELECT id FROM users WHERE email = ? COLLATE NOCASE LIMIT 1",
+      [input.email]
+    );
+    if (existing) return null;
+
+    const count = await transaction.queryOne<{ count: number }>(
+      "SELECT COUNT(*) AS count FROM users"
+    );
+    const legacyFarm = await transaction.queryOne<{ id: string }>(
+      "SELECT id FROM farms WHERE id = ?",
+      [LEGACY_FARM_ID]
+    );
+    const claimLegacyFarm = Number(count?.count ?? 0) === 0 && Boolean(legacyFarm);
+    const farmId = claimLegacyFarm ? LEGACY_FARM_ID : randomUUID();
+
+    await transaction.execute(
+      "INSERT INTO users (id, name, email, password_hash) VALUES (?, ?, ?, ?)",
+      [userId, input.name, input.email, input.passwordHash]
+    );
+
+    if (claimLegacyFarm) {
+      await transaction.execute(
+        "UPDATE farms SET name = ?, location = ?, updated_at = datetime('now') WHERE id = ?",
+        [input.farmName, input.location, farmId]
+      );
+      await transaction.execute(
+        "UPDATE farm_profiles SET farmer_name = ?, updated_at = datetime('now') WHERE farm_id = ?",
+        [input.name, farmId]
+      );
+    } else {
+      await transaction.execute(
+        "INSERT INTO farms (id, name, location) VALUES (?, ?, ?)",
+        [farmId, input.farmName, input.location]
+      );
+      await transaction.execute(
+        "INSERT INTO farm_profiles (farm_id, farmer_name) VALUES (?, ?)",
+        [farmId, input.name]
+      );
+    }
+
+    await transaction.execute(
+      "INSERT INTO farm_members (farm_id, user_id, role) VALUES (?, ?, 'owner')",
+      [farmId, userId]
+    );
+
+    return {
+      user: { id: userId, name: input.name, email: input.email },
+      farm: { id: farmId, name: input.farmName, location: input.location },
+    };
+  });
+}
+
+export async function findUserForLoginAsync(email: string): Promise<LoginUser | null> {
+  const row = await getAppDatabase().queryOne<{
+    id: string;
+    name: string;
+    email: string;
+    password_hash: string | null;
+    email_verified: number;
+  }>(
+    "SELECT id, name, email, password_hash, email_verified FROM users WHERE email = ? COLLATE NOCASE LIMIT 1",
+    [email]
+  );
+
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    passwordHash: row.password_hash,
+    emailVerified: Boolean(row.email_verified),
+  };
+}
+
+export async function listUserFarmsAsync(
+  userId: string
+): Promise<UserFarmMembership[]> {
+  return getAppDatabase().queryAll<UserFarmMembership>(
+    `SELECT f.id, f.name, f.location, fm.role
+     FROM farm_members fm
+     JOIN farms f ON f.id = fm.farm_id
+     WHERE fm.user_id = ?
+     ORDER BY f.created_at ASC, f.name COLLATE NOCASE ASC`,
+    [userId]
+  );
+}
