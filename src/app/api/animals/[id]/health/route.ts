@@ -12,7 +12,7 @@ import {
   listHealthRecords,
 } from "@/lib/repositories/farm-repository";
 import { validateHealthInput } from "@/lib/validation";
-import { requireFarmContext } from "@/lib/auth/guards";
+import { requireFarmPermission } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
@@ -21,7 +21,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("health:read");
     if (!auth.ok) return auth.response;
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
@@ -40,7 +40,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("health:write");
     if (!auth.ok) return auth.response;
     const { id: rawId } = await context.params;
     const id = parsePositiveInt(rawId);
