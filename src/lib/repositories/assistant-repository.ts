@@ -1,5 +1,5 @@
-import { getAppDatabase } from "@/lib/db/async-database";
-import { normalizeLanguageCode } from "@/lib/languages";
+import { getAppDatabase } from "../db/async-database.ts";
+import { normalizeLanguageCode } from "../languages.ts";
 import type {
   Animal,
   AssistantFact,
@@ -7,7 +7,7 @@ import type {
   LanguageCode,
   PendingAssistantAction,
   StoredAssistantTurn,
-} from "@/types/animal";
+} from "../../types/animal.ts";
 
 interface AssistantTurnRow {
   id: number;
