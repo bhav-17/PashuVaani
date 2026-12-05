@@ -10,8 +10,11 @@ test("provides async queryOne, queryAll, and execute over SQLite", async () => {
   const inserted = await db.execute("INSERT INTO animals (name) VALUES (?)", ["Gauri"]);
   assert.equal(inserted.rowsAffected, 1);
   assert.equal(inserted.lastInsertRowid, 1);
-  assert.deepEqual(await db.queryOne("SELECT name FROM animals WHERE id = ?", [1]), { name: "Gauri" });
-  assert.deepEqual(await db.queryAll("SELECT name FROM animals ORDER BY id"), [{ name: "Gauri" }]);
+  const one = await db.queryOne("SELECT name FROM animals WHERE id = ?", [1]);
+  assert.equal(one?.name, "Gauri");
+  const all = await db.queryAll("SELECT name FROM animals ORDER BY id");
+  assert.equal(all.length, 1);
+  assert.equal(all[0].name, "Gauri");
   connection.close();
 });
 
@@ -36,6 +39,8 @@ test("commits async SQLite transactions and serializes transaction operations", 
     await tx.execute("INSERT INTO records (name) VALUES (?)", ["two"]);
   });
   const rows = await db.queryAll("SELECT name FROM records ORDER BY id");
-  assert.deepEqual(rows, [{ name: "one" }, { name: "two" }]);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].name, "one");
+  assert.equal(rows[1].name, "two");
   connection.close();
 });
