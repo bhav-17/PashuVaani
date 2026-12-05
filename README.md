@@ -152,3 +152,16 @@ SQLite data is persisted in the named Docker volume `pashuvaani_data` mounted at
 - "What happened to Gauri in the past 7 days?" searches the trailing seven days including today.
 - The assistant includes dates with retrieved entries and does not substitute today's records when a requested range is empty.
 - Date-range retrieval is based on records saved in this SQLite database; it cannot recover events that were never logged.
+
+### Turso / libSQL (migration in progress)
+
+The application currently defaults to local SQLite. The Turso HTTP client and schema migration command are being introduced before the application data repositories are converted to asynchronous queries. **Do not set the provider to Turso for a live app yet.**
+
+To prepare a Turso database after creating it in the Turso dashboard:
+
+1. Set `PASHUVAANI_DATABASE_PROVIDER=turso`.
+2. Set `TURSO_DATABASE_URL=libsql://your-database-org.turso.io`.
+3. Set `TURSO_AUTH_TOKEN` to a database-scoped token.
+4. Run `npm run db:migrate:turso` to apply the versioned baseline schema.
+
+The current application routes still use the SQLite repository. The provider switch will be enabled only after the asynchronous repository and route migration is complete.
