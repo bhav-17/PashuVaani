@@ -7,12 +7,12 @@ import {
   parsePositiveInt,
   serverError,
 } from "@/lib/http";
-import { recordDailyMilk } from "@/lib/milk-service";
 import {
-  getDailyMilkTrend,
-  getPerAnimalMilkSummary,
-  listMilkRecords,
-} from "@/lib/repositories/farm-repository";
+  getDailyMilkTrendAsync,
+  getPerAnimalMilkSummaryAsync,
+  listMilkRecordsAsync,
+  recordDailyMilkAsync,
+} from "@/lib/repositories/milk-repository";
 import { validateMilkInput } from "@/lib/validation";
 import { getTodayISO } from "@/lib/dates";
 import { requireFarmPermission } from "@/lib/auth/guards";
@@ -31,9 +31,9 @@ export async function GET(request: Request) {
     const daysParam = searchParams.get("days");
     const days = daysParam ? Math.min(90, Math.max(7, Number(daysParam) || 14)) : 14;
 
-    const records = listMilkRecords({ animalId }, auth.context.farm.id);
-    const trend = getDailyMilkTrend(days, animalId, auth.context.farm.id);
-    const perAnimal = getPerAnimalMilkSummary(auth.context.farm.id);
+    const records = await listMilkRecordsAsync({ animalId }, auth.context.farm.id);
+    const trend = await getDailyMilkTrendAsync(days, animalId, auth.context.farm.id);
+    const perAnimal = await getPerAnimalMilkSummaryAsync(auth.context.farm.id);
     const today = getTodayISO();
 
     const todayTotal =
@@ -78,7 +78,7 @@ export async function POST(request: Request) {
     const { data, error } = validateMilkInput(body);
     if (error || !data) return badRequest(error ?? "Invalid milk entry.");
 
-    const outcome = recordDailyMilk({ ...data, farmId: auth.context.farm.id });
+    const outcome = await recordDailyMilkAsync(data, auth.context.farm.id);
     if (outcome.status === "not_found") return notFound(outcome.error);
     if (outcome.status === "conflict") {
       return conflict(

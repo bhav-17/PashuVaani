@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { setActiveFarmForCurrentSession } from "@/lib/auth/session";
+import { setActiveFarmForCurrentSessionAsync } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
 
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "A valid farm is required." }, { status: 400 });
     }
 
-    const switched = await setActiveFarmForCurrentSession(farmId);
+    const switched = await setActiveFarmForCurrentSessionAsync(farmId);
     if (!switched) {
       return NextResponse.json(
         { error: "That farm is not available to your account." },

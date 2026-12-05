@@ -6,12 +6,12 @@ import {
   parsePositiveInt,
   serverError,
 } from "@/lib/http";
+import { getAnimalByIdAsync } from "@/lib/repositories/animals-repository";
 import {
-  createHealthRecord,
-  deleteHealthRecord,
-  getAnimalById,
-  listHealthRecords,
-} from "@/lib/repositories/farm-repository";
+  createHealthRecordAsync,
+  deleteHealthRecordAsync,
+  listHealthRecordsAsync,
+} from "@/lib/repositories/health-repository";
 import { validateHealthInput } from "@/lib/validation";
 import { requireFarmPermission } from "@/lib/auth/guards";
 
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
     const category = searchParams.get("category") ?? undefined;
     const search = searchParams.get("search") ?? undefined;
 
-    const records = listHealthRecords({ animalId, category, search }, auth.context.farm.id);
+    const records = await listHealthRecordsAsync({ animalId, category, search }, auth.context.farm.id);
     return ok({ records });
   } catch (err) {
     return serverError(err);
@@ -44,10 +44,10 @@ export async function POST(request: Request) {
     const { data, error } = validateHealthInput(body);
     if (error || !data) return badRequest(error ?? "Invalid health entry.");
 
-    const animal = getAnimalById(data.animalId, auth.context.farm.id);
+    const animal = await getAnimalByIdAsync(data.animalId, auth.context.farm.id);
     if (!animal) return notFound("Selected animal not found.");
-
-    const record = createHealthRecord(data, auth.context.farm.id);
+    const record = await createHealthRecordAsync(data, auth.context.farm.id);
+    if (!record) return notFound("Selected animal not found.");
     return created({ record });
   } catch (err) {
     return serverError(err);
@@ -62,7 +62,7 @@ export async function DELETE(request: Request) {
     const idParam = searchParams.get("id");
     const id = idParam ? parsePositiveInt(idParam) : null;
     if (!id) return badRequest("Valid record id is required.");
-    const removed = deleteHealthRecord(id, auth.context.farm.id);
+    const removed = await deleteHealthRecordAsync(id, auth.context.farm.id);
     if (!removed) return notFound("Health record not found.");
     return ok({ deleted: true });
   } catch (err) {
