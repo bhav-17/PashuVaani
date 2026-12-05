@@ -1,4 +1,4 @@
-import { getDb, type SqliteConnection } from "./db.ts";
+import { getDb, type SqliteConnection } from "../db.ts";
 import { getDatabaseConfig } from "./config.ts";
 import { getTursoClient } from "./turso-client.ts";
 import type { TursoHttpClient, TursoQueryResult, TursoValue } from "./turso-http.ts";
@@ -11,11 +11,11 @@ export interface DatabaseWriteResult {
 }
 
 export interface AsyncDatabase {
-  queryAll<Row extends Record<string, unknown> = Record<string, unknown>>(
+  queryAll<Row extends object = Record<string, unknown>>(
     sql: string,
     args?: DatabaseValue[]
   ): Promise<Row[]>;
-  queryOne<Row extends Record<string, unknown> = Record<string, unknown>>(
+  queryOne<Row extends object = Record<string, unknown>>(
     sql: string,
     args?: DatabaseValue[]
   ): Promise<Row | undefined>;
@@ -43,10 +43,10 @@ async function withSqliteLock<T>(
 
 function createUnlockedSqliteDatabase(connection: SqliteConnection): AsyncDatabase {
   return {
-    async queryAll<Row extends Record<string, unknown>>(sql: string, args: DatabaseValue[] = []) {
+    async queryAll<Row extends object>(sql: string, args: DatabaseValue[] = []) {
       return connection.prepare(sql).all(...args) as Row[];
     },
-    async queryOne<Row extends Record<string, unknown>>(sql: string, args: DatabaseValue[] = []) {
+    async queryOne<Row extends object>(sql: string, args: DatabaseValue[] = []) {
       return connection.prepare(sql).get(...args) as Row | undefined;
     },
     async execute(sql: string, args: DatabaseValue[] = []) {
@@ -64,12 +64,12 @@ function createUnlockedSqliteDatabase(connection: SqliteConnection): AsyncDataba
 
 export function createSqliteDatabase(connection: SqliteConnection): AsyncDatabase {
   return {
-    async queryAll<Row extends Record<string, unknown>>(sql: string, args: DatabaseValue[] = []) {
+    async queryAll<Row extends object>(sql: string, args: DatabaseValue[] = []) {
       return withSqliteLock(connection, () =>
         Promise.resolve(connection.prepare(sql).all(...args) as Row[])
       );
     },
-    async queryOne<Row extends Record<string, unknown>>(sql: string, args: DatabaseValue[] = []) {
+    async queryOne<Row extends object>(sql: string, args: DatabaseValue[] = []) {
       return withSqliteLock(connection, () =>
         Promise.resolve(connection.prepare(sql).get(...args) as Row | undefined)
       );
@@ -100,7 +100,7 @@ export function createSqliteDatabase(connection: SqliteConnection): AsyncDatabas
 }
 
 interface TursoExecutor {
-  execute<Row extends Record<string, unknown> = Record<string, unknown>>(
+  execute<Row extends object = Record<string, unknown>>(
     sql: string,
     args?: TursoValue[]
   ): Promise<TursoQueryResult<Row>>;
@@ -111,10 +111,10 @@ function createTursoAdapter(
   transactionRunner?: <T>(work: (transaction: TursoExecutor) => Promise<T>) => Promise<T>
 ): AsyncDatabase {
   return {
-    async queryAll<Row extends Record<string, unknown>>(sql: string, args: DatabaseValue[] = []) {
+    async queryAll<Row extends object>(sql: string, args: DatabaseValue[] = []) {
       return (await executor.execute<Row>(sql, args)).rows;
     },
-    async queryOne<Row extends Record<string, unknown>>(sql: string, args: DatabaseValue[] = []) {
+    async queryOne<Row extends object>(sql: string, args: DatabaseValue[] = []) {
       return (await executor.execute<Row>(sql, args)).rows[0];
     },
     async execute(sql: string, args: DatabaseValue[] = []) {
