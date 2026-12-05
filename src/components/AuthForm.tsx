@@ -35,10 +35,16 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
       });
       const result = (await response.json().catch(() => ({}))) as {
         error?: string;
+        verificationRequired?: boolean;
       };
 
       if (!response.ok) {
         setError(result.error ?? "We couldn't complete that request. Please try again.");
+        return;
+      }
+
+      if (isRegister && result.verificationRequired) {
+        setVerificationSent(true);
         return;
       }
 
