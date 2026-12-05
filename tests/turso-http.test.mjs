@@ -183,3 +183,60 @@ test("rolls back using the latest baton when a statement fails", async () => {
   assert.equal(calls[2].requests[0].stmt.sql, "ROLLBACK");
   assert.equal(calls[2].requests[1].type, "close");
 });
+
+test("rejects a transaction when the server reports a COMMIT error", async () => {
+  let call = 0;
+  const client = new TursoHttpClient(config, async (_url, init) => {
+    call += 1;
+    const request = JSON.parse(init.body);
+    if (call === 1) {
+      return response({
+        baton: "tx-baton",
+        results: [{ type: "ok", response: { type: "execute", result: {} } }],
+      });
+    }
+    if (call === 2) {
+      return response({
+        baton: "tx-baton-2",
+        results: [{ type: "ok", response: { type: "execute", result: {} } }],
+      });
+    }
+    assert.equal(request.requests[0].stmt.sql, "COMMIT");
+    return response({
+      baton: null,
+      results: [
+        { type: "error", error: { message: "disk I/O error", code: "SQLITE_IOERR" } },
+        { type: "ok", response: { type: "close" } },
+      ],
+    });
+  });
+
+  await assert.rejects(
+    () => client.transaction(async (tx) => {
+      await tx.execute("INSERT INTO animals (name) VALUES (?)", ["Gauri"]);
+    }),
+    /disk I\/O error/
+  );
+});
+
+test("rejects a malformed transaction begin response without a baton", async () => {
+  const client = new TursoHttpClient(config, async () => response({
+    baton: null,
+    results: [{ type: "ok", response: { type: "execute", result: {} } }],
+  }));
+  await assert.rejects(
+    () => client.transaction(async () => "never"),
+    /did not keep the transaction stream open/
+  );
+});
+
+test("does not hide errors returned by the pipeline close operation", async () => {
+  const client = new TursoHttpClient(config, async () => response({
+    baton: null,
+    results: [
+      { type: "ok", response: { type: "execute", result: {} } },
+      { type: "error", error: { message: "close failed", code: "HRANA_CLOSE" } },
+    ],
+  }));
+  await assert.rejects(() => client.execute("SELECT 1"), /close failed/);
+});
