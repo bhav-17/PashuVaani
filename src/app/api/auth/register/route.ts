@@ -73,13 +73,14 @@ export async function POST(request: Request) {
     const verification = createEmailVerificationToken(account.user.id);
     const verificationUrl = new URL("/verify-email", appUrl);
     verificationUrl.searchParams.set("token", verification.token);
-    const safeName = name.replace(/[&<>"']/g, (character) => ({
+    const htmlEscapes: Record<string, string> = {
       "&": "&amp;",
       "<": "&lt;",
       ">": "&gt;",
       '"': "&quot;",
       "'": "&#39;",
-    })[character] ?? character);
+    };
+    const safeName = name.replace(/[&<>"']/g, (character) => htmlEscapes[character] ?? character);
 
     try {
       await sendTransactionalEmail({
