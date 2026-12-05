@@ -1,11 +1,11 @@
-import { getAppDatabase } from "@/lib/db/async-database";
-import { getTodayISO } from "@/lib/dates";
+import { getAppDatabase } from "../db/async-database.ts";
+import { getTodayISO } from "../dates.ts";
 import type {
   AnimalSpecies,
   Reminder,
   ReminderCategory,
   ReminderStatus,
-} from "@/types/animal";
+} from "../../types/animal.ts";
 
 interface ReminderRow {
   id: number;
