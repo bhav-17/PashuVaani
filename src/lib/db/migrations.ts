@@ -74,7 +74,7 @@ export async function runTursoMigrations(
   for (const migration of ordered) {
     const checksum = checksumMigration(migration);
     const preflightStatements = migration.statements.filter((statement) =>
-      /^\\s*PRAGMA\\s+foreign_keys\\s*=/i.test(statement)
+      /^\s*PRAGMA\s+foreign_keys\s*=/i.test(statement)
     );
     for (const statement of preflightStatements) {
       await database.execute(statement);
@@ -95,7 +95,7 @@ export async function runTursoMigrations(
       }
 
       for (const statement of migration.statements) {
-        if (/^\\s*PRAGMA\\s+foreign_keys\\s*=/i.test(statement)) continue;
+        if (/^\s*PRAGMA\s+foreign_keys\s*=/i.test(statement)) continue;
         await transaction.execute(statement);
       }
       await transaction.execute(
