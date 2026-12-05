@@ -164,4 +164,29 @@ To prepare a Turso database after creating it in the Turso dashboard:
 3. Set `TURSO_AUTH_TOKEN` to a database-scoped token.
 4. Run `npm run db:migrate:turso` to apply the versioned baseline schema.
 
-The current application routes still use the SQLite repository. The provider switch will be enabled only after the asynchronous repository and route migration is complete.
+The current application routes still use synchronous SQLite repositories. **Do not set the provider to Turso for a live app yet.** The following commands prepare and validate a data migration, but the runtime repository conversion is still in progress.
+
+#### Safe SQLite-to-Turso migration preparation
+
+1. Create and verify a local snapshot before changing providers:
+
+   ```bash
+   npm run db:backup:sqlite -- --output ./backups/pashuvaani-before-turso.sqlite
+   ```
+
+2. Create a new, empty Turso database and set `PASHUVAANI_DATABASE_PROVIDER=turso`, `TURSO_DATABASE_URL`, and `TURSO_AUTH_TOKEN`. Keep `PASHUVAANI_DB_PATH` pointing at the SQLite source file.
+
+3. Apply the versioned schema, then import into the empty target:
+
+   ```bash
+   npm run db:migrate:turso
+   npm run db:import:turso -- --source ./data/pashuvaani.db --confirm-empty-target
+   ```
+
+4. Compare every application table and foreign-key check:
+
+   ```bash
+   npm run db:verify:turso -- --source ./data/pashuvaani.db
+   ```
+
+The importer refuses a target containing application rows and preserves existing IDs. Keep the original SQLite database and its verified backup untouched until the migration has been independently checked. These utilities do **not** mean the app can yet run against Turso: finish the async repository conversion and deployment smoke tests first.
