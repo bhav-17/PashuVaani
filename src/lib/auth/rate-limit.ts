@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { getDb } from "@/lib/db";
+import type { SqliteConnection } from "@/lib/db";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -23,10 +23,10 @@ export function consumeAuthRateLimit(
   key: string,
   maxAttempts: number,
   windowMs: number,
+  db: SqliteConnection,
   now = Date.now()
 ): RateLimitResult {
   const keyHash = createHash("sha256").update(key).digest("hex");
-  const db = getDb();
 
   db.exec("BEGIN IMMEDIATE");
   try {
@@ -85,9 +85,9 @@ export function consumeAuthRateLimit(
   }
 }
 
-export function clearAuthRateLimit(key: string): void {
+export function clearAuthRateLimit(db: SqliteConnection, key: string): void {
   const keyHash = createHash("sha256").update(key).digest("hex");
-  getDb().prepare("DELETE FROM auth_rate_limits WHERE key_hash = ?").run(keyHash);
+  db.prepare("DELETE FROM auth_rate_limits WHERE key_hash = ?").run(keyHash);
 }
 
 export function rateLimitResponse(retryAfterSeconds: number): Response {
