@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
-import { getAppDatabase } from "@/lib/db/async-database";
+import { getAppDatabase } from "../db/async-database.ts";
 
 export const SESSION_COOKIE_NAME = "pashuvaani_session";
 export const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
