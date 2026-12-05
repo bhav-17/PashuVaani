@@ -6,20 +6,20 @@ import {
   parsePositiveInt,
   serverError,
 } from "@/lib/http";
+import { getAnimalByIdAsync } from "@/lib/repositories/animals-repository";
 import {
-  createReminder,
-  getAnimalById,
-  listReminders,
-} from "@/lib/repositories/farm-repository";
+  createReminderAsync,
+  listRemindersAsync,
+} from "@/lib/repositories/reminder-repository";
 import { validateReminderInput } from "@/lib/validation";
 import { getTodayISO } from "@/lib/dates";
-import { requireFarmContext } from "@/lib/auth/guards";
+import { requireFarmPermission } from "@/lib/auth/guards";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("reminders:read");
     if (!auth.ok) return auth.response;
     const { searchParams } = new URL(request.url);
     const animalIdParam = searchParams.get("animalId");
@@ -45,7 +45,7 @@ export async function GET(request: Request) {
           | "completed")
       : "all";
 
-    const reminders = listReminders({ animalId, status }, auth.context.farm.id);
+    const reminders = await listRemindersAsync({ animalId, status }, auth.context.farm.id);
     return ok({ today: getTodayISO(), reminders });
   } catch (err) {
     return serverError(err);
@@ -54,16 +54,17 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireFarmContext();
+    const auth = await requireFarmPermission("reminders:write");
     if (!auth.ok) return auth.response;
     const body = (await request.json()) as Record<string, unknown>;
     const { data, error } = validateReminderInput(body);
     if (error || !data) return badRequest(error ?? "Invalid reminder.");
 
-    const animal = getAnimalById(data.animalId, auth.context.farm.id);
+    const animal = await getAnimalByIdAsync(data.animalId, auth.context.farm.id);
     if (!animal) return notFound("Selected animal not found.");
 
-    const reminder = createReminder(data, auth.context.farm.id);
+    const reminder = await createReminderAsync(data, auth.context.farm.id);
+    if (!reminder) return notFound("Selected animal not found.");
     return created({ reminder });
   } catch (err) {
     return serverError(err);

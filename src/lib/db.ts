@@ -16,7 +16,7 @@ export interface SqliteConnection {
   prepare(sql: string): SqliteStatement;
 }
 
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 export const LEGACY_FARM_ID = "legacy-farm";
 
@@ -190,6 +190,24 @@ function initializeSchema(db: SqliteConnection) {
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (farm_id) REFERENCES farms(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS farm_audit_logs (
+      id TEXT PRIMARY KEY,
+      farm_id TEXT NOT NULL,
+      actor_user_id TEXT,
+      action TEXT NOT NULL,
+      entity_type TEXT NOT NULL,
+      entity_id TEXT,
+      metadata_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (farm_id) REFERENCES farms(id) ON DELETE CASCADE,
+      FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE SET NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_farm_audit_logs_farm_created
+      ON farm_audit_logs(farm_id, created_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_farm_audit_logs_actor
+      ON farm_audit_logs(actor_user_id, created_at DESC);
   `);
 
   const ensureFarmIdColumn = (table: string) => {
