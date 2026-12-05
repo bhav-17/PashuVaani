@@ -1,17 +1,16 @@
 import { NextResponse } from "next/server";
 import { badRequest, conflict, created, serverError } from "@/lib/http";
-import { getDb } from "@/lib/db";
-import { createAccount } from "@/lib/auth/accounts";
+import { createAccountAsync } from "@/lib/auth/async-accounts";
 import { hashPassword } from "@/lib/auth/password";
-import { createEmailVerificationToken } from "@/lib/auth/email-verification";
+import { createEmailVerificationTokenAsync } from "@/lib/auth/async-email-verification";
 import { sendTransactionalEmail } from "@/lib/email/resend";
-import { consumeAuthRateLimit, getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/rate-limit";
+import { consumeAuthRateLimitAsync, getAuthRateLimitKey, rateLimitResponse } from "@/lib/auth/rate-limit";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
-    const limit = consumeAuthRateLimit(getAuthRateLimitKey(request, "register"), 8, 60 * 60 * 1000, getDb());
+    const limit = await consumeAuthRateLimitAsync(getAuthRateLimitKey(request, "register"), 8, 60 * 60 * 1000);
     if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
 
     const body = (await request.json().catch(() => null)) as
@@ -61,7 +60,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Registration email configuration is invalid." }, { status: 503 });
     }
 
-    const account = createAccount({
+    const account = await createAccountAsync({
       name,
       email,
       passwordHash: hashPassword(password),
@@ -70,7 +69,7 @@ export async function POST(request: Request) {
     });
     if (!account) return conflict("An account with this email already exists.");
 
-    const verification = createEmailVerificationToken(account.user.id);
+    const verification = await createEmailVerificationTokenAsync(account.user.id);
     const verificationUrl = new URL("/verify-email", appUrl);
     verificationUrl.searchParams.set("token", verification.token);
     const safeName = name.replace(/[&<>"']/g, (character) => ({
