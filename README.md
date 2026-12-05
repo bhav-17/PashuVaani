@@ -168,7 +168,7 @@ The importer requires `farm_id` on all tenant-owned source tables. Run the curre
 
 ### Turso / libSQL (migration in progress)
 
-The application currently defaults to local SQLite. The Turso HTTP client and schema migration command are being introduced before the application data repositories are converted to asynchronous queries. **Do not set the provider to Turso for a live app yet.**
+The application defaults to local SQLite for development. API routes and application repositories now use the provider-neutral asynchronous database interface, with Turso/libSQL available as an explicit provider. Keep SQLite selected until the data migration and deployment checks below are complete.
 
 To prepare a Turso database after creating it in the Turso dashboard:
 
@@ -176,5 +176,7 @@ To prepare a Turso database after creating it in the Turso dashboard:
 2. Set `TURSO_DATABASE_URL=libsql://your-database-org.turso.io`.
 3. Set `TURSO_AUTH_TOKEN` to a database-scoped token.
 4. Run `npm run db:migrate:turso` to apply the versioned baseline schema.
+5. Run `npm run db:migrate:sqlite-to-turso` to import and verify the existing SQLite data.
+6. Verify the imported counts and application flows before directing production traffic to Turso.
 
-The current application routes still use the SQLite repository. The provider switch will be enabled only after the asynchronous repository and route migration is complete.
+The application does not switch databases automatically at startup. Select the provider explicitly, keep a verified SQLite backup, and test the deployment before retiring the source database.
