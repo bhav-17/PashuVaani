@@ -30,7 +30,8 @@ test("records a farm-scoped event with actor and entity context", () => {
     entityId: 17,
     metadata: { animalName: "Gauri", tagNumber: "COW-001" },
   });
-  const [event] = listFarmAuditEvents(LEGACY_FARM_ID);
+  const event = listFarmAuditEvents(LEGACY_FARM_ID).find((item) => item.id === id);
+  assert.ok(event);
   assert.equal(event.id, id);
   assert.equal(event.farmId, LEGACY_FARM_ID);
   assert.equal(event.actorUserId, userId);
@@ -53,7 +54,8 @@ test("removes credentials and personal identifiers from audit metadata", () => {
       visible: true,
     },
   });
-  const [event] = listFarmAuditEvents(LEGACY_FARM_ID);
+  const event = listFarmAuditEvents(LEGACY_FARM_ID).find((item) => item.action === "settings.updated");
+  assert.ok(event);
   assert.equal(event.metadata.changedField, "farmName");
   assert.equal(event.metadata.visible, true);
   assert.equal("email" in event.metadata, false);
@@ -68,9 +70,11 @@ test("limits audit queries to the requested farm and a bounded page size", () =>
     action: "milk.created",
     entityType: "milk_record",
   });
-  const events = listFarmAuditEvents(LEGACY_FARM_ID, { limit: 1_000 });
+  const events = listFarmAuditEvents(LEGACY_FARM_ID, { limit: 1 });
   assert.equal(events.length, 1);
-  assert.ok(events.every((event) => event.farmId === LEGACY_FARM_ID));
+  const oversized = listFarmAuditEvents(LEGACY_FARM_ID, { limit: 1_000 });
+  assert.ok(oversized.length <= 100);
+  assert.ok(oversized.every((event) => event.farmId === LEGACY_FARM_ID));
 });
 
 test.after(() => {
