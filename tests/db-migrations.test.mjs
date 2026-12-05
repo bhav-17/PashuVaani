@@ -71,6 +71,11 @@ test("adds password storage to users without requiring an existing account", () 
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM users").get()).count, 0);
 });
 
+test("stores an active farm reference on each user session", () => {
+  const columns = db.prepare("PRAGMA table_info(user_sessions)").all().map((column) => column.name);
+  assert.ok(columns.includes("active_farm_id"));
+});
+
 test("backfills existing V1 animals into the stable legacy farm", () => {
   const animal = db.prepare("SELECT id, name, farm_id FROM animals WHERE id = 7").get();
 

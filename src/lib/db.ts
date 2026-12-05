@@ -16,7 +16,7 @@ export interface SqliteConnection {
   prepare(sql: string): SqliteStatement;
 }
 
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 export const LEGACY_FARM_ID = "legacy-farm";
 
@@ -264,6 +264,12 @@ function initializeSchema(db: SqliteConnection) {
     CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset_tokens(user_id, expires_at);
     CREATE INDEX IF NOT EXISTS idx_password_reset_expiry ON password_reset_tokens(expires_at);
   `);
+
+  const sessionColumns = db.prepare("PRAGMA table_info(user_sessions)").all() as Array<{ name: string }>;
+  if (!sessionColumns.some((column) => column.name === "active_farm_id")) {
+    db.exec("ALTER TABLE user_sessions ADD COLUMN active_farm_id TEXT REFERENCES farms(id)");
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_user_sessions_active_farm ON user_sessions(active_farm_id)");
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS auth_rate_limits (
