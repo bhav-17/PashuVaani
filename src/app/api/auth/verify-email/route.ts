@@ -1,5 +1,5 @@
 import { badRequest, ok, serverError } from "@/lib/http";
-import { consumeEmailVerificationToken } from "@/lib/auth/email-verification";
+import { consumeEmailVerificationTokenAsync } from "@/lib/auth/async-email-verification";
 
 export const runtime = "nodejs";
 
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
       return badRequest("This verification link is invalid or has expired.");
     }
 
-    const verified = consumeEmailVerificationToken(token);
+    const verified = await consumeEmailVerificationTokenAsync(token);
     if (!verified) {
       return badRequest("This verification link is invalid or has expired.");
     }
