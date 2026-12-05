@@ -391,11 +391,15 @@ export function listHealthRecords(filters?: {
   category?: string;
   search?: string;
   limit?: number;
-}): HealthRecord[] {
+}, farmId?: string): HealthRecord[] {
   const db = getDb();
   const where: string[] = [];
   const params: unknown[] = [];
 
+  if (farmId) {
+    where.push("(h.farm_id = ? OR (h.farm_id IS NULL AND a.farm_id = ?))");
+    params.push(farmId, farmId);
+  }
   if (filters?.animalId) {
     where.push("h.animal_id = ?");
     params.push(filters.animalId);
@@ -435,12 +439,12 @@ export function createHealthRecord(input: {
   description: string;
   isSerious: boolean;
   vetName: string | null;
-}): HealthRecord {
+}, farmId?: string): HealthRecord {
   const db = getDb();
   const res = db
     .prepare(
-      `INSERT INTO health_records (animal_id, record_date, category, title, description, is_serious, vet_name)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO health_records (animal_id, record_date, category, title, description, is_serious, vet_name, farm_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.animalId,
@@ -449,7 +453,8 @@ export function createHealthRecord(input: {
       input.title,
       input.description,
       input.isSerious ? 1 : 0,
-      input.vetName
+      input.vetName,
+      farmId ?? null
     );
   const row = db
     .prepare(
@@ -460,10 +465,11 @@ export function createHealthRecord(input: {
   return mapHealth(row);
 }
 
-export function deleteHealthRecord(id: number): boolean {
+export function deleteHealthRecord(id: number, farmId?: string): boolean {
   const db = getDb();
-  const res = db.prepare("DELETE FROM health_records WHERE id = ?").run(id);
-  return res.changes > 0;
+  const sql = `DELETE FROM health_records WHERE id = ?${farmId ? " AND (farm_id = ? OR (farm_id IS NULL AND EXISTS (SELECT 1 FROM animals a WHERE a.id = health_records.animal_id AND a.farm_id = ?)))" : ""}`;
+  const result = db.prepare(sql).run(...(farmId ? [id, farmId, farmId] : [id]));
+  return result.changes > 0;
 }
 
 export function listMilkRecords(filters?: {
