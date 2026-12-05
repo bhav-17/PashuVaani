@@ -3,6 +3,10 @@ import {
   getAuthenticatedFarmContext,
   type AuthenticatedFarmContext,
 } from "@/lib/auth/session";
+import {
+  hasFarmPermission,
+  type FarmPermission,
+} from "@/lib/auth/permissions";
 
 export type FarmContextResult =
   | { ok: true; context: AuthenticatedFarmContext }
@@ -21,4 +25,23 @@ export async function requireFarmContext(): Promise<FarmContextResult> {
   }
 
   return { ok: true, context };
+}
+
+export async function requireFarmPermission(
+  permission: FarmPermission
+): Promise<FarmContextResult> {
+  const auth = await requireFarmContext();
+  if (!auth.ok) return auth;
+
+  if (!hasFarmPermission(auth.context.farm.role, permission)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "You do not have permission to perform this action." },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return auth;
 }
